@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import MapView, { PROVIDER_DEFAULT, MarkerAnimated, MapPressEvent } from 'react-native-maps';
 import * as Location from 'expo-location';
-import { Menu, Bell, SlidersHorizontal, MapPinPlusInside, Eye, EyeOff } from 'lucide-react-native';
+import { Menu, Bell, SlidersHorizontal, MapPinPlusInside } from 'lucide-react-native';
 import { useApp } from '../hooks/useApp';
 import { useTypography, FontRole } from '../theme/fonts';
 import { colors, radii, shadows, heatVis } from '../theme/tokens';
@@ -79,7 +79,6 @@ const INITIAL_REGION = {
 // move together instead of the sheet covering them.
 const WIDGETS_BASE_BOTTOM = 165;
 // Сколько домашняя зона остаётся на карте после нажатия «глаза».
-const HOME_ZONE_SHOW_MS = 6000;
 const SHEET_HEIGHT_FALLBACK = 220; // real NearbyDogsSheet content is ~200-220px; used until onLayout measures it
 
 // Chip (heatCard) left edge and its RESTING bottom (WIDGETS_BASE_BOTTOM — not
@@ -207,55 +206,34 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
     setMapReady(false);
   }, [mapEngine]);
 
-  // ── Домашняя зона на главной карте (только Mapbox, решение 25.11.2026) ───────
-  // Зона не видна постоянно: кнопка-«глаз» показывает её на HOME_ZONE_SHOW_MS и
-  // она сама гаснет. Сделан скриншот, пока зона видна, — предупреждаем, что на
-  // снимке виден дом (сам снимок отменить нельзя).
+  // ── Домашняя зона на главной карте (только Mapbox) ──────────────────────────
+  // Зона видна всегда (решение Влада 29.11.2026; до этого её показывала
+  // кнопка-«глаз» на 6 секунд — кнопка убрана). Позже — мягкий «пульс».
+  // Скриншот, на который попала зона, — предупреждаем, что на снимке виден дом
+  // (сам снимок отменить нельзя). Зона за краем экрана — молчим.
   const [homeZone, setHomeZone] = useState<HomeZone | null>(null);
-  const [homeZoneVisible, setHomeZoneVisible] = useState(false);
-  const homeZoneTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hideHomeZone = useCallback(() => {
-    if (homeZoneTimer.current) clearTimeout(homeZoneTimer.current);
-    homeZoneTimer.current = null;
-    setHomeZoneVisible(false);
-  }, []);
   // Зону могли настроить или убрать на экране настроек — перечитываем при
-  // каждом возврате на карту; уходя с карты, гасим.
+  // каждом возврате на карту.
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
       loadHomeZone()
         .then((zone) => { if (!cancelled) setHomeZone(zone); })
         .catch(() => { if (!cancelled) setHomeZone(null); });
-      return () => {
-        cancelled = true;
-        hideHomeZone();
-      };
-    }, [hideHomeZone])
+      return () => { cancelled = true; };
+    }, [])
   );
-  async function toggleHomeZone() {
-    if (!homeZone) return;
-    if (homeZoneVisible) {
-      hideHomeZone();
-      return;
-    }
-    setDetailMarker(null);
-    setSelectedFriendId(null);
-    setHomeZoneVisible(true);
-    homeZoneTimer.current = setTimeout(hideHomeZone, HOME_ZONE_SHOW_MS);
-    // Зона за краем экрана — подвезти карту к ней, иначе «глаз» будто не сработал.
-    const handle = mapboxHandleRef.current;
-    if (handle && !(await handle.isOnScreen(homeZone).catch(() => true))) {
-      userMovedMapRef.current = true; // это осознанное движение — авто-центр не нужен
-      handle.centerOn(homeZone, 350);
-    }
-  }
   useEffect(() => {
-    if (!homeZoneVisible) return;
+    if (!Mapbox || !homeZone) return;
     return onScreenshot(() => {
-      Alert.alert(t('map.homeZone.screenshotTitle'), t('map.homeZone.screenshotBody'));
+      const handle = mapboxHandleRef.current;
+      // Не смогли узнать, в кадре ли зона, — считаем, что в кадре (осторожная сторона).
+      const check = handle ? handle.isOnScreen(homeZone).catch(() => true) : Promise.resolve(true);
+      check.then((onScreen) => {
+        if (onScreen) Alert.alert(t('map.homeZone.screenshotTitle'), t('map.homeZone.screenshotBody'));
+      });
     });
-  }, [homeZoneVisible, t]);
+  }, [Mapbox, homeZone, t]);
 
   // Первый GPS-фикс за открытие экрана → один раз плавно центрируемся на
   // пользователе. didAutoCenter гасит повтор; userMovedMap отменяет авто-центр,
@@ -657,7 +635,7 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
           userCoord={userCoord as unknown as AnimatedCoord}
           hasUserFix={hasUserFix}
           homeZone={homeZone}
-          homeZoneVisible={homeZoneVisible}
+          homeZoneVisible={homeZone != null}
           waterLabel={(amenity) =>
             t(amenity === 'drinking_water' ? 'water.amenity.drinking_water' : 'water.amenity.default')
           }
@@ -859,19 +837,6 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
       {/* ── Right-hand map controls column: locate-me above add-marker FAB.
              Physical right — deliberately not mirrored in RTL, same as the FAB. ── */}
       <Animated.View style={{ position: 'absolute', zIndex: 50, bottom: widgetsBottom, right: 16, gap: 12 }}>
-        {/* «Глаз»: показать домашнюю зону на несколько секунд. Только на карте
-            Mapbox и только если зона настроена. */}
-        {Mapbox && homeZone && (
-          <TouchableOpacity
-            style={[styles.mapControlBtn, shadows.lg, homeZoneVisible && styles.mapControlBtnActive]}
-            onPress={toggleHomeZone}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={t(homeZoneVisible ? 'map.homeZone.hide' : 'map.homeZone.show')}
-          >
-            {homeZoneVisible ? <EyeOff size={24} color={colors.primary} /> : <Eye size={24} color={colors.white} />}
-          </TouchableOpacity>
-        )}
         <LocateButton onPress={handleCenterOnMe} />
         <TouchableOpacity
           style={[styles.mapControlBtn, shadows.lg]}
