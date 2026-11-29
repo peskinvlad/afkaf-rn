@@ -51,7 +51,11 @@ export function initMapbox(): void {
 // Стиль закреплён явным URL (это же значение отдаёт Mapbox.StyleURL.Street):
 // список слоёв ниже снят именно с streets-v12. Сменили стиль — пересобрать
 // список, иначе слоя с таким id не найдётся и библиотека создаст пустой новый.
-export const MAPBOX_STYLE_URL = 'mapbox://styles/mapbox/streets-v12';
+// Свой стиль afkaf (этап 5) — КОПИЯ streets-v12, перекрашенная в Mapbox Studio:
+// имена слоёв те же, поэтому список ниже остаётся верным. Палитра и правила —
+// docs/MAPBOX-STYLE.md. Откат на заводской вид — вернуть MAPBOX_STYLE_URL_STOCK.
+export const MAPBOX_STYLE_URL_STOCK = 'mapbox://styles/mapbox/streets-v12';
+export const MAPBOX_STYLE_URL = 'mapbox://styles/afkaf/cmx0i3mud013801qte8qj06uy';
 
 type SymbolStyle = ComponentProps<MapboxModule['SymbolLayer']>['style'];
 type TextField = NonNullable<SymbolStyle['textField']>;
