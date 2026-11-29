@@ -57,6 +57,11 @@ export function initMapbox(): void {
 export const MAPBOX_STYLE_URL_STOCK = 'mapbox://styles/mapbox/streets-v12';
 export const MAPBOX_STYLE_URL = 'mapbox://styles/afkaf/cmx0i3mud013801qte8qj06uy';
 
+// Высота строки с логотипом Mapbox и «i» под чипом температуры: логотип (~22 pt)
+// + зазор. Логотип стоит вплотную к нижней панели, чип поднят на эту величину
+// (решение Влада 29.11.2026; до этого логотип был НАД чипом).
+export const MAPBOX_LOGO_ROW = 30;
+
 type SymbolStyle = ComponentProps<MapboxModule['SymbolLayer']>['style'];
 type TextField = NonNullable<SymbolStyle['textField']>;
 type LabelLang = 'he' | 'en';

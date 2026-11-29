@@ -10,7 +10,7 @@ import {
   Dimensions,
 } from 'react-native';
 import MapView, { PROVIDER_DEFAULT, Polyline, MarkerAnimated, MapPressEvent } from 'react-native-maps';
-import { getMapbox } from '../lib/mapbox';
+import { getMapbox, MAPBOX_LOGO_ROW } from '../lib/mapbox';
 import { useMapEngine } from '../lib/mapEngine';
 import { MapboxMainMap, MainMapHandle, AnimatedCoord } from '../components/mapbox/MapboxMainMap';
 import * as Location from 'expo-location';
@@ -1616,7 +1616,8 @@ export function WalkScreen({ navigation }: Props) {
             accuracy={accuracy}
             // Константы, не замер. Панель стоит на безопасной зоне, Mapbox считает
             // отступ логотипа тоже от неё — поэтому insets.bottom тут не нужен.
-            ornamentBottom={WALK_PANEL_CONTENT + WALK_CHIP_GAP + HEAT_CHIP_HEIGHT + 6}
+            // Логотип — вплотную к панели, чип поднят над ним (MAPBOX_LOGO_ROW).
+            ornamentBottom={WALK_PANEL_CONTENT + WALK_CHIP_GAP}
             ornamentLeft={14}
             // Центр follow — середина видимой части карты над нижней панелью.
             bottomInset={WALK_PANEL_CONTENT + insets.bottom}
@@ -1879,7 +1880,7 @@ export function WalkScreen({ navigation }: Props) {
             loading / no-data / data states. */}
         <TouchableOpacity
           ref={heatChipRef}
-          style={[styles.heatCard, shadows.sm]}
+          style={[styles.heatCard, shadows.sm, Mapbox ? styles.heatCardAboveLogo : null]}
           onPress={() => navigation.navigate('PavementTemp')}
           activeOpacity={0.8}
           accessibilityLabel={heatChipA11yLabel(isHeatLoading, chipSeason, heatData, weatherIcon, t)}
@@ -2051,6 +2052,7 @@ const makeStyles = (font: Record<FontRole, string>) => StyleSheet.create({
   // Absolute, above the panel (zIndex 30 > panel's 20). `bottom` is set inline
   // from walkChip.bottom; paddingHorizontal (14) is the chip's left edge, kept
   // in step with walkChip.left.
+  heatCardAboveLogo: { marginBottom: MAPBOX_LOGO_ROW },
   mapBottomRow: {
     position: 'absolute',
     left: 0,

@@ -53,7 +53,7 @@ import { PrivacyChoiceSheet } from '../components/PrivacyChoiceSheet';
 import { useTermsConsent } from '../hooks/useTermsConsent';
 import type { Visibility } from './SettingsScreen';
 import { logEvent } from '../lib/analytics';
-import { getMapbox } from '../lib/mapbox';
+import { getMapbox, MAPBOX_LOGO_ROW } from '../lib/mapbox';
 import { useMapEngine } from '../lib/mapEngine';
 import { MapboxMainMap, MainMapHandle, AnimatedCoord } from '../components/mapbox/MapboxMainMap';
 import { loadHomeZone, HomeZone } from '../lib/privacyZone';
@@ -271,6 +271,12 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
   // child's onLayout), so the ornaments stay put while the chip animates up.
   const screenH = Dimensions.get('window').height;
   const heatChipRef = useRef<any>(null);
+  // На карте Mapbox под чипом стоит строка с логотипом — чип выше на её высоту.
+  // У Apple логотип над чипом, чип остаётся на своём месте.
+  const chipBottom = useMemo(
+    () => (Mapbox ? Animated.add(widgetsBottom, MAPBOX_LOGO_ROW) : widgetsBottom),
+    [Mapbox, widgetsBottom],
+  );
   const [mapAttribution, setMapAttribution] = useState<MapAttributionInsets>(() => ({
     // Fallback (first frame only): chip's resting top-from-bottom is
     // WIDGETS_BASE_BOTTOM + chip height; same DESIRED_GAP/margins as the function.
@@ -657,11 +663,11 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
           }
           headingAnim={headingAnim}
           accuracy={accuracy}
-          // Логотип Mapbox и «i» — строкой прямо над чипом температуры, константами
-          // (у Apple это делал mapPadding с замером чипа). Mapbox отсчитывает
+          // Логотип Mapbox и «i» — вплотную к нижней панели, на прежнем месте
+          // чипа; сам чип поднят над ними на MAPBOX_LOGO_ROW. Mapbox отсчитывает
           // отступ от безопасной зоны, а чип — от края экрана, поэтому вычитаем
-          // insets.bottom (без этого логотип висел на ~34 pt выше чипа).
-          ornamentBottom={WIDGETS_BASE_BOTTOM + HEAT_CHIP_HEIGHT + 6 - insets.bottom}
+          // insets.bottom.
+          ornamentBottom={WIDGETS_BASE_BOTTOM - insets.bottom}
           ornamentLeft={MAP_CHIP.left}
           // Низ карты закрыт панелью — «центр на мне» ставит точку в середину видимой
           // части (у Apple это делал mapPadding). Константа, не замер.
@@ -830,7 +836,7 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
 
       {/* ── Heat card — always rendered; plate keeps a constant height across
              loading / no-data / data states ── */}
-      <Animated.View style={{ position: 'absolute', zIndex: 50, bottom: widgetsBottom, left: MAP_CHIP.left }}>
+      <Animated.View style={{ position: 'absolute', zIndex: 50, bottom: chipBottom, left: MAP_CHIP.left }}>
         <TouchableOpacity
           ref={heatChipRef}
           onLayout={measureHeatChip}
