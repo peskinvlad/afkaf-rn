@@ -15,7 +15,8 @@ import { isMapboxAvailable, MAPBOX_TOKEN } from './mapbox';
 //      часть И задан токен. Иначе всегда 'apple', что бы ни было выбрано.
 export type MapEngine = 'apple' | 'mapbox';
 
-export const DEFAULT_MAP_ENGINE: MapEngine = 'apple';
+// 1.1.0: Mapbox — карта по умолчанию. Откат по воздуху — вернуть 'apple'.
+export const DEFAULT_MAP_ENGINE: MapEngine = 'mapbox';
 
 const STORAGE_KEY = 'dev_map_engine';
 
