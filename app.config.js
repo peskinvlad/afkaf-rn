@@ -7,9 +7,18 @@
 //      если переменная задана (иначе warn, не падаем);
 //   3) при APP_VARIANT=dev — отдельное dev-приложение рядом с TestFlight/стором.
 //
-// Mapbox здесь НЕТ (dev-клиент уведомлений не тянет нативный @rnmapbox/maps).
+// Mapbox: нативная часть @rnmapbox/maps подключена для ВСЕХ вариантов и обеих
+// платформ (с 1.1.0 это карта по умолчанию, в т.ч. на Android — android-3).
+// Ключ Google Maps на Android всё ещё нужен: react-native-maps остаётся в сборке
+// как запасная карта (рубильник DEFAULT_MAP_ENGINE / DevPanel), а он без ключа
+// РОНЯЕТ приложение при создании MapView.
 // Без APP_VARIANT конфиг остаётся обычным com.afkaf.app — ровно то, что нужно
 // профилю production-android (проверка: `npx expo config --type public --json`).
+//
+// APP_VARIANT=dev — отдельное dev-приложение рядом с TestFlight/стором:
+//   • имя «afkaf dev», bundle id (iOS) и package (Android) com.afkaf.app.dev;
+//   • extra.appVariant = 'dev' — по нему JS узнаёт dev-приложение
+//     (src/constants/appVariant.ts): DevPanel открывается без входа в аккаунт.
 //
 // scheme намеренно НЕ меняется (остаётся afkaf://): редирект входа через Google
 // в Supabase разрешён только для afkaf://auth/callback.
@@ -66,6 +75,9 @@ module.exports = ({ config }) => {
       // task-manager указан явно, иначе Expo подключит его сам в конце.
       withoutBackgroundFetch,
       'expo-task-manager',
+      // Нативная часть Mapbox (feat/mapbox). Нативное изменение: сборки с этой
+      // ветки несовместимы по OTA с 1.0.0 — перед релизом поднять version до 1.1.0.
+      '@rnmapbox/maps',
     ],
   };
 
@@ -99,6 +111,19 @@ module.exports = ({ config }) => {
   // 3) dev-вариант — только по APP_VARIANT=dev (production-android его не задаёт,
   //    поэтому собирается обычный com.afkaf.app без изменений имени/пакета).
   if (process.env.APP_VARIANT !== 'dev') return next;
+
+  const googleMapsApiKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
+
+  // Локальный запуск без переменной (например `expo start` без EAS-окружения):
+  // не падаем на чтении конфига, просто не добавляем ключ. Предупреждаем явно,
+  // потому что Android-сборка без ключа для главной карты непригодна (см. выше).
+  if (!googleMapsApiKey) {
+    console.warn(
+      '[app.config] GOOGLE_MAPS_ANDROID_API_KEY не задан — dev-конфиг собран без ' +
+        'ключа Google Maps. Android-сборка с таким конфигом упадёт на главной ' +
+        'карте. Для iOS и для `expo start` это не важно.'
+    );
+  }
 
   return {
     ...next,

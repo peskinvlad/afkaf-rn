@@ -55,6 +55,11 @@ import { PrivacyChoiceSheet } from '../components/PrivacyChoiceSheet';
 import { useTermsConsent } from '../hooks/useTermsConsent';
 import type { Visibility } from './SettingsScreen';
 import { logEvent } from '../lib/analytics';
+import { getMapbox, MAPBOX_LOGO_ROW } from '../lib/mapbox';
+import { useMapEngine } from '../lib/mapEngine';
+import { MapboxMainMap, MainMapHandle, AnimatedCoord } from '../components/mapbox/MapboxMainMap';
+import { loadHomeZone, HomeZone } from '../lib/privacyZone';
+import { onScreenshot } from '../lib/screenCapture';
 
 // Стартовая позиция карты — Бат-Ям (см. START_COORD/START_DELTA в lib/geo).
 // До первого GPS-фикса карта показывает этот регион; на первом фиксе один раз
@@ -75,6 +80,7 @@ const INITIAL_REGION = {
 // NearbyDogsSheet is open — kept in sync with its own spring/timing so both
 // move together instead of the sheet covering them.
 const WIDGETS_BASE_BOTTOM = 165;
+// Сколько домашняя зона остаётся на карте после нажатия «глаза».
 const SHEET_HEIGHT_FALLBACK = 220; // real NearbyDogsSheet content is ~200-220px; used until onLayout measures it
 
 // Chip (heatCard) left edge and its RESTING bottom (WIDGETS_BASE_BOTTOM — not
@@ -94,7 +100,7 @@ interface Props {
 export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
   const insets = useSafeAreaInsets();
   const {
-    t, rtl, heatData, chipSeason, weatherIcon, isHeatLoading, setIsWalking, isGuest, isWalking,
+    t, lang, rtl, heatData, chipSeason, weatherIcon, isHeatLoading, setIsWalking, isGuest, isWalking,
     radius, setRadius, activeCategories, toggleCategory, userLocation, setUserLocation,
   } = useApp();
   const { ensureAccepted } = useTermsConsent();
@@ -169,6 +175,68 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
     if (mapReadyFiredRef.current && mapLaidOutRef.current) setMapReady(true);
   }
 
+  // ── Какая карта на экране: старая (Apple) или Mapbox (lib/mapEngine.ts) ──────
+  // Mapbox-версия живёт в MapboxMainMap. Вся логика экрана (пузырь метки, «найти
+  // меня», авто-центр на первом фиксе) общая: она ходит в карту через mapRef, а
+  // под Mapbox в mapRef лежит тонкий переходник с теми же двумя методами, что
+  // экран берёт у react-native-maps.
+  const mapEngine = useMapEngine();
+  const Mapbox = mapEngine === 'mapbox' ? getMapbox() : null;
+  const mapboxHandleRef = useRef<MainMapHandle | null>(null);
+  const handleMapboxReady = useCallback((handle: MainMapHandle) => {
+    mapboxHandleRef.current = handle;
+    mapRef.current = {
+      pointForCoordinate: handle.pointFor,
+      animateToRegion: (region: { latitude: number; longitude: number }, duration?: number) =>
+        handle.centerOn(region, duration ?? 350),
+    } as unknown as MapView;
+    mapReadyFiredRef.current = true;
+    mapLaidOutRef.current = true;
+    setMapReady(true);
+  }, []);
+  // Карту переключили в DevPanel при открытом экране: новая ещё не готова —
+  // программно двигать камеру нельзя, пока она сама не сообщит о готовности.
+  const didMountEngineRef = useRef(false);
+  useEffect(() => {
+    if (!didMountEngineRef.current) {
+      didMountEngineRef.current = true;
+      return;
+    }
+    mapReadyFiredRef.current = false;
+    mapLaidOutRef.current = false;
+    mapboxHandleRef.current = null;
+    setMapReady(false);
+  }, [mapEngine]);
+
+  // ── Домашняя зона на главной карте (только Mapbox) ──────────────────────────
+  // Зона видна всегда (решение Влада 29.11.2026; до этого её показывала
+  // кнопка-«глаз» на 6 секунд — кнопка убрана). Позже — мягкий «пульс».
+  // Скриншот, на который попала зона, — предупреждаем, что на снимке виден дом
+  // (сам снимок отменить нельзя). Зона за краем экрана — молчим.
+  const [homeZone, setHomeZone] = useState<HomeZone | null>(null);
+  // Зону могли настроить или убрать на экране настроек — перечитываем при
+  // каждом возврате на карту.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      loadHomeZone()
+        .then((zone) => { if (!cancelled) setHomeZone(zone); })
+        .catch(() => { if (!cancelled) setHomeZone(null); });
+      return () => { cancelled = true; };
+    }, [])
+  );
+  useEffect(() => {
+    if (!Mapbox || !homeZone) return;
+    return onScreenshot(() => {
+      const handle = mapboxHandleRef.current;
+      // Не смогли узнать, в кадре ли зона, — считаем, что в кадре (осторожная сторона).
+      const check = handle ? handle.isOnScreen(homeZone).catch(() => true) : Promise.resolve(true);
+      check.then((onScreen) => {
+        if (onScreen) Alert.alert(t('map.homeZone.screenshotTitle'), t('map.homeZone.screenshotBody'));
+      });
+    });
+  }, [Mapbox, homeZone, t]);
+
   // Первый GPS-фикс за открытие экрана → один раз плавно центрируемся на
   // пользователе. didAutoCenter гасит повтор; userMovedMap отменяет авто-центр,
   // если человек успел подвигать карту жестом до прихода фикса — не дёргаем.
@@ -183,6 +251,12 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
   // child's onLayout), so the ornaments stay put while the chip animates up.
   const screenH = Dimensions.get('window').height;
   const heatChipRef = useRef<any>(null);
+  // На карте Mapbox под чипом стоит строка с логотипом — чип выше на её высоту.
+  // У Apple логотип над чипом, чип остаётся на своём месте.
+  const chipBottom = useMemo(
+    () => (Mapbox ? Animated.add(widgetsBottom, MAPBOX_LOGO_ROW) : widgetsBottom),
+    [Mapbox, widgetsBottom],
+  );
   const [mapAttribution, setMapAttribution] = useState<MapAttributionInsets>(() => ({
     // Fallback (first frame only): chip's resting top-from-bottom is
     // WIDGETS_BASE_BOTTOM + chip height; same DESIRED_GAP/margins as the function.
@@ -567,6 +641,50 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
     <View style={styles.container}>
 
       {/* ── Карта — занимает весь экран ── */}
+      {Mapbox ? (
+        <MapboxMainMap
+          Mapbox={Mapbox}
+          lang={lang}
+          startCenter={START_COORD}
+          markers={filteredMarkers}
+          waterSources={filteredWaterSources}
+          friends={friendWalkers}
+          // AnimatedRegion: в рантайме у него есть Animated-значения latitude/longitude,
+          // в типах react-native-maps они не объявлены.
+          userCoord={userCoord as unknown as AnimatedCoord}
+          hasUserFix={hasUserFix}
+          homeZone={homeZone}
+          homeZoneVisible={homeZone != null}
+          waterLabel={(amenity) =>
+            t(amenity === 'drinking_water' ? 'water.amenity.drinking_water' : 'water.amenity.default')
+          }
+          headingAnim={headingAnim}
+          accuracy={accuracy}
+          // Логотип Mapbox и «i» — вплотную к нижней панели, на прежнем месте
+          // чипа; сам чип поднят над ними на MAPBOX_LOGO_ROW. Mapbox отсчитывает
+          // отступ от безопасной зоны, а чип — от края экрана, поэтому вычитаем
+          // insets.bottom.
+          ornamentBottom={WIDGETS_BASE_BOTTOM - insets.bottom}
+          ornamentLeft={MAP_CHIP.left}
+          // Низ карты закрыт панелью — «центр на мне» ставит точку в середину видимой
+          // части (у Apple это делал mapPadding). Константа, не замер.
+          bottomInset={WIDGETS_BASE_BOTTOM}
+          onReady={handleMapboxReady}
+          onMarkerPress={(m) => { setSelectedFriendId(null); setDetailMarker(m); }}
+          onFriendPress={(userId) => { setDetailMarker(null); setSelectedFriendId(userId); }}
+          onMapPress={() => { setDetailMarker(null); setSelectedFriendId(null); }}
+          onCameraMove={(byGesture) => {
+            // Ручной жест до первого фикса отменяет авто-центр.
+            if (byGesture) userMovedMapRef.current = true;
+            refreshCalloutAnchor();
+            refreshFriendAnchor();
+          }}
+          onCameraIdle={() => {
+            refreshCalloutAnchor();
+            refreshFriendAnchor();
+          }}
+        />
+      ) : (
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}
@@ -688,6 +806,7 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
           />
         ))}
       </MapView>
+      )}
 
       {/* ── Hamburger — top-left ── */}
       {!drawerOpen && (
@@ -735,7 +854,7 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
 
       {/* ── Heat card — always rendered; plate keeps a constant height across
              loading / no-data / data states ── */}
-      <Animated.View style={{ position: 'absolute', zIndex: 50, bottom: widgetsBottom, left: MAP_CHIP.left }}>
+      <Animated.View style={{ position: 'absolute', zIndex: 50, bottom: chipBottom, left: MAP_CHIP.left }}>
         <TouchableOpacity
           ref={heatChipRef}
           onLayout={measureHeatChip}
@@ -931,6 +1050,10 @@ const makeStyles = (font: Record<FontRole, string>) => StyleSheet.create({
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // «Глаз» нажат (зона видна): инверсия — белая кнопка с зелёным значком.
+  mapControlBtnActive: {
+    backgroundColor: colors.white,
   },
   fabIcon: {
     fontSize: 28,
