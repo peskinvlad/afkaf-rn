@@ -137,3 +137,22 @@ export async function unregisterPushToken(): Promise<void> {
     /* выход не должен ломаться из-за пушей */
   }
 }
+
+// DevPanel: тестовый серверный пуш самому себе (режим test функции
+// push-friend-walk). Возвращает короткую строку с итогом для показа.
+export async function sendServerPushTest(): Promise<string> {
+  try {
+    const { data, error } = await supabase.functions.invoke('push-friend-walk', { body: { test: true } });
+    if (error) return `ошибка вызова: ${String(error.message).slice(0, 100)}`;
+    if (data?.reason === 'no_token') return 'в базе нет токена этого аккаунта';
+    const t = Array.isArray(data?.tickets) ? data.tickets : [];
+    const bad = t.find((x: any) => x?.status !== 'ok');
+    if (bad) return `сервис доставки отказал: ${bad.error ?? bad.message ?? '?'}`;
+    const receipts = data?.receipts ? Object.values(data.receipts as Record<string, any>) : [];
+    const badR = receipts.find((r: any) => r?.status !== 'ok') as any;
+    if (badR) return `Apple/Google отказал: ${badR?.details?.error ?? badR?.message ?? '?'}`;
+    return receipts.length ? 'отправлен и принят — жди пуш' : 'отправлен — жди пуш (квитанции ещё нет)';
+  } catch (e: any) {
+    return `ошибка: ${String(e?.message ?? e).slice(0, 100)}`;
+  }
+}

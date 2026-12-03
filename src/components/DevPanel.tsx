@@ -69,7 +69,7 @@ import {
   listBirthdayNotifs,
 } from '../lib/notifications';
 import { syncBirthdayNotifications } from '../lib/birthdayNotif';
-import { syncPushToken, getPushTokenDebug } from '../lib/pushToken';
+import { syncPushToken, getPushTokenDebug, sendServerPushTest } from '../lib/pushToken';
 import {
   parkText,
   homeText,
@@ -142,6 +142,7 @@ export function DevPanel({ visible, onClose }: Props) {
   const [notifLog, setNotifLog] = useState<string[]>([]);
   // Push-токен (серверные пуши): последний итог записи токена на сервер.
   const [pushDebug, setPushDebug] = useState('…');
+  const [pushTest, setPushTest] = useState('');
   // №6: что стоит в расписании «С днём рождения» (момент + заголовок).
   const [birthdays, setBirthdays] = useState<{ at: number; title: string }[]>([]);
   // Линкован ли нативный модуль Sign in with Apple в этот билд. Если модуля в
@@ -742,6 +743,17 @@ export function DevPanel({ visible, onClose }: Props) {
             >
               <Text style={styles.btnPrimaryTxt}>Получить push-токен заново</Text>
             </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.btnPrimary}
+              onPress={async () => {
+                setPushTest('отправляю… (до 10 с)');
+                setPushTest(await sendServerPushTest());
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.btnPrimaryTxt}>Тест серверного пуша (себе)</Text>
+            </TouchableOpacity>
+            {pushTest !== '' && <Text style={styles.flash}>{pushTest}</Text>}
             <View style={styles.tempRow}>
               <TouchableOpacity
                 style={[styles.btnPrimary, { flex: 1 }]}
