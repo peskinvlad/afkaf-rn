@@ -69,6 +69,7 @@ import {
   listBirthdayNotifs,
 } from '../lib/notifications';
 import { syncBirthdayNotifications } from '../lib/birthdayNotif';
+import { syncPushToken, getPushTokenDebug } from '../lib/pushToken';
 import {
   parkText,
   homeText,
@@ -107,7 +108,7 @@ interface Props {
 
 export function DevPanel({ visible, onClose }: Props) {
   const insets = useSafeAreaInsets();
-  const { t, isTrusted, confirmedCount, userLocation, heatData, heatOverrideActive, realSurfaceTempC } = useApp();
+  const { t, lang, isTrusted, confirmedCount, userLocation, heatData, heatOverrideActive, realSurfaceTempC } = useApp();
   const ty = useTypography();
   const styles = useMemo(() => makeStyles(ty), [ty]);
 
@@ -139,6 +140,8 @@ export function DevPanel({ visible, onClose }: Props) {
   const [nowTick, setNowTick] = useState(Date.now());
   // Риск-чек уведомлений: лог последних нажатий по тестовой кнопке.
   const [notifLog, setNotifLog] = useState<string[]>([]);
+  // Push-токен (серверные пуши): последний итог записи токена на сервер.
+  const [pushDebug, setPushDebug] = useState('…');
   // №6: что стоит в расписании «С днём рождения» (момент + заголовок).
   const [birthdays, setBirthdays] = useState<{ at: number; title: string }[]>([]);
   // Линкован ли нативный модуль Sign in with Apple в этот билд. Если модуля в
@@ -222,6 +225,7 @@ export function DevPanel({ visible, onClose }: Props) {
 
       setNotifLog(await getTestLog());
       setBirthdays(await listBirthdayNotifs());
+      setPushDebug(await getPushTokenDebug());
     })();
   }, [visible]);
 
@@ -726,6 +730,18 @@ export function DevPanel({ visible, onClose }: Props) {
               value={isNotificationsAvailable ? 'да' : 'НЕТ (модуль не в билде)'}
               highlight={!isNotificationsAvailable}
             />
+            <InfoRow label="Push-токен" value={pushDebug} />
+            <TouchableOpacity
+              style={styles.btnPrimary}
+              onPress={async () => {
+                setPushDebug('запрашиваю…');
+                await syncPushToken(lang, true);
+                setPushDebug(await getPushTokenDebug());
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.btnPrimaryTxt}>Получить push-токен заново</Text>
+            </TouchableOpacity>
             <View style={styles.tempRow}>
               <TouchableOpacity
                 style={[styles.btnPrimary, { flex: 1 }]}
