@@ -143,7 +143,8 @@ const AnonymousCard = ({
       </View>
       <Text style={styles.cardName}>{t('nearby.more_count', { n: count })}</Text>
       {!onWave ? (
-        <Text style={styles.cardBreed}>{t('nearby.add_friends')}</Text>
+        // Карта без прогулки: помахать можно только на своей прогулке — подсказываем.
+        <Text style={styles.cardBreed}>{t('nearby.wave_hint')}</Text>
       ) : waveState === 'sending' ? (
         <ActivityIndicator size="small" color={colors.primary} style={styles.cardAction} />
       ) : waveState === 'idle' ? (
