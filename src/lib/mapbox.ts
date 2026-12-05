@@ -1,5 +1,5 @@
 import { createElement, type ComponentProps, type ReactElement } from 'react';
-import { NativeModules } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import type { Lang } from '../i18n';
 
 // Единственная точка входа в @rnmapbox/maps (ветка exp/mapbox, фаза 1).
@@ -32,6 +32,29 @@ export function initMapbox(): void {
   const Mapbox = getMapbox();
   if (!Mapbox) return;
   try {
+    // Android: setTelemetryEnabled внутри создаёт нативный MapView, а тот БЕЗ
+    // токена бросает MapboxConfigurationException и роняет приложение на старте
+    // (первая Android-сборка с Mapbox, 05.12.2026: чёрный экран после лого).
+    // Поэтому на Android сначала токен, и только после него — телеметрия; без
+    // токена телеметрию не трогаем вовсе (SDK без токена её и не запускает).
+    if (Platform.OS === 'android') {
+      if (!MAPBOX_TOKEN) {
+        console.warn('[mapbox] EXPO_PUBLIC_MAPBOX_TOKEN не задан — карта Mapbox не загрузится.');
+        return;
+      }
+      Mapbox.setAccessToken(MAPBOX_TOKEN)
+        .then(() => {
+          try {
+            Mapbox.setTelemetryEnabled(false);
+          } catch (e) {
+            console.warn('[mapbox] setTelemetryEnabled failed:', e);
+          }
+        })
+        .catch((e: unknown) => {
+          console.warn('[mapbox] setAccessToken failed:', e);
+        });
+      return;
+    }
     // Телеметрия Mapbox выключена по умолчанию (см. docs/MAPBOX-RECON.md, п. 6).
     Mapbox.setTelemetryEnabled(false);
     if (!MAPBOX_TOKEN) {
