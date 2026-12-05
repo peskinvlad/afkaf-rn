@@ -3,6 +3,10 @@
 -- Edge-функцию push-friend-walk. Ключ вызова — секрет Vault `push_fn_key`
 -- (публичный anon-ключ проекта). Любая ошибка глушится: прогулка важнее пуша.
 -- Гранты: REVOKE PUBLIC, anon, authenticated.
+-- 2026-12-05: + флаг active_walks.announce («сообщать друзьям о прогулке»,
+-- lib/walkAnnounce). Строка с announce = false пуш не будит; когда клиент через
+-- минуту (баннер «Не сообщать» не нажат) ставит announce = true, срабатывает
+-- второй триггер active_walks_notify_friends_announce (см. triggers.sql).
 CREATE OR REPLACE FUNCTION public.active_walks_notify_friends()
 returns trigger language plpgsql security definer set search_path to 'public' as $function$
 declare
@@ -10,6 +14,7 @@ declare
 begin
   -- Пуш — побочное дело: что бы тут ни сломалось, прогулка должна записаться.
   begin
+    if not new.announce then return new; end if;
     if not exists (select 1 from push_tokens) then return new; end if;
     if exists (select 1 from push_log pl
                where pl.actor_id = new.user_id and pl.kind = 'friend_walk'

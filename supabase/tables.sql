@@ -369,3 +369,10 @@ CREATE TABLE public.push_log (
   CONSTRAINT push_log_pkey PRIMARY KEY (id)
 );
 -- NB: индекс: CREATE INDEX push_log_actor_idx ON (actor_id, kind, sent_at DESC);
+
+-- ============================================================
+-- active_walks.announce (05.12.2026) — «сообщать друзьям о прогулке».
+-- Пуш «друг на прогулке» уходит только про строку с announce = true.
+-- DEFAULT true: старые сборки колонку не шлют и ведут себя как раньше.
+-- ============================================================
+-- ALTER TABLE public.active_walks ADD COLUMN announce boolean NOT NULL DEFAULT true;

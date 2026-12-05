@@ -58,3 +58,12 @@ DROP TRIGGER IF EXISTS active_walks_notify_friends ON public.active_walks;
 CREATE TRIGGER active_walks_notify_friends
   AFTER INSERT ON public.active_walks
   FOR EACH ROW EXECUTE FUNCTION public.active_walks_notify_friends();
+
+-- Добавлен 2026-12-05. Клиент первую минуту прогулки держит announce = false
+-- (баннер «Не сообщать»), затем ставит true — это UPDATE, который и будит пуш.
+-- Обычные пинги (announce не меняется) триггер не трогают.
+DROP TRIGGER IF EXISTS active_walks_notify_friends_announce ON public.active_walks;
+CREATE TRIGGER active_walks_notify_friends_announce
+  AFTER UPDATE OF announce ON public.active_walks
+  FOR EACH ROW WHEN (NEW.announce AND NOT OLD.announce)
+  EXECUTE FUNCTION public.active_walks_notify_friends();

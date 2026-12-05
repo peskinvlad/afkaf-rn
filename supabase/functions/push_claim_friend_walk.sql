@@ -3,6 +3,8 @@
 -- реально видима, не чаще раза в 3 часа (push_log), только принятые друзья без
 -- блокировок с включённым friend_walk. Зовёт только Edge-функция push-friend-walk.
 -- Гранты: REVOKE PUBLIC, anon, authenticated; GRANT service_role.
+-- 2026-12-05: + aw.announce — гуляющий не отменил оповещение (баннер первой
+-- минуты / выключатель «Сообщать друзьям о моих прогулках»).
 CREATE OR REPLACE FUNCTION public.push_claim_friend_walk(p_actor uuid)
 returns table(token text, lang text, actor_name text, dog_name text)
 language plpgsql security definer set search_path to 'public' as $function$
@@ -24,7 +26,8 @@ begin
   from active_walks aw
   where aw.user_id = p_actor
     and aw.updated_at > now() - interval '10 minutes'
-    and aw.visibility in ('friends', 'everyone');
+    and aw.visibility in ('friends', 'everyone')
+    and aw.announce;
   if not found then return; end if;
 
   -- не чаще одного пуша про одного человека за 3 часа (замок — от гонки двух вызовов)
