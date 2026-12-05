@@ -33,6 +33,7 @@ export type EventName =
   | 'walk_finished'
   | 'marker_created'
   | 'friend_request_sent'
+  | 'friend_wave_sent'
   | 'friend_request_accepted';
 
 type PropValue = string | number | boolean | null;
