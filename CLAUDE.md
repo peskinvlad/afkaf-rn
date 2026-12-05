@@ -253,5 +253,10 @@
   меток, id других людей. Новое имя события — добавить в `EventName` и в
   `supabase/queries/funnel.sql`, если это шаг воронки. Описание в
   `web/privacy.html` §7 (HE/EN/RU) должно оставаться правдой.
+- **События входа (`AuthScreen`):** `auth_shown` → `auth_tap` → `signed_in` (успех)
+  / `auth_cancel` / `auth_error`. У `auth_error` — `stage`, `provider`, `code`
+  (только короткий код/статус ошибки, БЕЗ текста сообщения) и `ms` от нажатия;
+  у `auth_cancel` — `provider`, `type`, `ms`. `ms` меньше ~1000 = окно входа не
+  открылось (телефон без Apple ID, автопроверка Apple), а не отказ человека.
 - **`logEvent` — fire-and-forget**: без `await`, никогда не бросает, dev-пользователь
   (после входа) не логируется. Чистый JS — OTA-пригодно.

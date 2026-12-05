@@ -33,6 +33,14 @@ const REDIRECT_URI = 'afkaf://auth/callback';
 // на ввод пароля и 2FA; вне окна любой afkaf://auth/callback игнорируется.
 const OAUTH_ACCEPT_MS = 120_000;
 
+// Короткий технический код ошибки для аналитики (auth_error.code): только
+// код/статус, без текста сообщения — в props не должно попадать ничего, что
+// может содержать адрес, имя или URL (CLAUDE.md → «Аналитика»).
+function errCode(e: any): string | null {
+  const c = e?.code ?? e?.status ?? e?.name;
+  return c == null ? null : String(c);
+}
+
 // Detect "new user" — created within last 60 seconds
 function isNewUser(createdAt: string | undefined): boolean {
   if (!createdAt) return true;
@@ -68,6 +76,9 @@ export function AuthScreen({ navigation }: Props) {
   }, []);
 
   const isDevRef = useRef(false);
+  // Момент последнего нажатия «войти» — для ms в auth_error / auth_cancel.
+  const tapAtRef = useRef(0);
+  const providerRef = useRef<'google' | 'apple' | undefined>(undefined);
   const signedInLoggedRef = useRef(false);
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -78,8 +89,22 @@ export function AuthScreen({ navigation }: Props) {
   // Единая дружелюбная ошибка входа. stage/detail — технические подробности, их
   // видит только dev; обычный пользователь всегда видит текст из i18n. Отмену
   // входа (cancel/dismiss) сюда НЕ передаём — это не ошибка, Alert не показываем.
-  function showAuthError(stage: string, detail?: string): void {
-    logEvent('auth_error', { stage });
+  //
+  // В аналитику уходит: stage, provider, code (короткий код ошибки) и ms —
+  // сколько прошло от нажатия кнопки. ms < ~1000 значит «окно входа даже не
+  // открылось» (телефон без Apple ID, автоматическая проверка), а не «человек
+  // пытался и не смог». detail (сырой текст) в аналитику НЕ отправляется.
+  function showAuthError(
+    stage: string,
+    detail?: string,
+    meta?: { provider?: 'google' | 'apple'; code?: string | null },
+  ): void {
+    logEvent('auth_error', {
+      stage,
+      provider: meta?.provider ?? null,
+      code: meta?.code ?? null,
+      ms: tapAtRef.current ? Date.now() - tapAtRef.current : null,
+    });
     if (isDevRef.current) {
       Alert.alert(t('auth.error.title'), detail ? `${stage}\n\n${detail}` : stage);
     } else {
@@ -133,7 +158,10 @@ export function AuthScreen({ navigation }: Props) {
     const code = new URLSearchParams(query).get('code');
     if (!code) {
       console.warn('[Auth] redirect URL carried no authorization code');
-      showAuthError('Redirect без кода авторизации', url);
+      showAuthError('Redirect без кода авторизации', url, {
+        provider: providerRef.current,
+        code: 'no_code',
+      });
       setLoadingProvider(null);
       return;
     }
@@ -141,7 +169,10 @@ export function AuthScreen({ navigation }: Props) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) {
       console.warn('[Auth] exchangeCodeForSession error:', error.message);
-      showAuthError('exchangeCodeForSession', error.message);
+      showAuthError('exchangeCodeForSession', error.message, {
+        provider: providerRef.current,
+        code: errCode(error),
+      });
       setLoadingProvider(null);
       return;
     }
@@ -167,6 +198,8 @@ export function AuthScreen({ navigation }: Props) {
   // ── OAuth helper ────────────────────────────────────────────────────────────
   async function signInWith(provider: 'google' | 'apple') {
     if (loadingProvider) return;
+    tapAtRef.current = Date.now();
+    providerRef.current = provider;
     logEvent('auth_tap', { provider });
     setLoadingProvider(provider);
     // Окно открывается только здесь — из обработчика нажатия.
@@ -181,7 +214,10 @@ export function AuthScreen({ navigation }: Props) {
       });
       if (error || !data.url) {
         console.warn('[Auth] signInWithOAuth error:', error?.message);
-        showAuthError('signInWithOAuth', error?.message ?? 'провайдер не вернул URL (data.url пуст)');
+        showAuthError('signInWithOAuth', error?.message ?? 'провайдер не вернул URL (data.url пуст)', {
+          provider,
+          code: error ? errCode(error) : 'no_url',
+        });
         oauthDeadlineRef.current = 0;
         setLoadingProvider(null);
         return;
@@ -199,12 +235,21 @@ export function AuthScreen({ navigation }: Props) {
         // (Android-фолбэк через Linking может позже сам довести флоу — тогда
         // onAuthStateChange навигирует.)
         console.warn(`[Auth] WebBrowser closed without redirect (type: ${result.type})`);
-        logEvent('auth_cancel', { provider });
+        // type + ms: «cancel» через доли секунды после нажатия — окно входа
+        // не успело открыться, это не осознанная отмена человеком.
+        logEvent('auth_cancel', {
+          provider,
+          type: result.type,
+          ms: Date.now() - tapAtRef.current,
+        });
         setLoadingProvider(null);
       }
     } catch (e: any) {
       console.warn('[Auth] signInWith exception:', e);
-      showAuthError('Исключение при входе', String(e?.message ?? e));
+      showAuthError('Исключение при входе', String(e?.message ?? e), {
+        provider,
+        code: errCode(e),
+      });
       oauthDeadlineRef.current = 0;
       setLoadingProvider(null);
     }
@@ -219,6 +264,8 @@ export function AuthScreen({ navigation }: Props) {
   // и сбросит loadingProvider на успехе (как и для веб-флоу).
   async function signInWithApple() {
     if (loadingProvider) return;
+    tapAtRef.current = Date.now();
+    providerRef.current = 'apple';
     logEvent('auth_tap', { provider: 'apple' });
     setLoadingProvider('apple');
     try {
@@ -230,7 +277,10 @@ export function AuthScreen({ navigation }: Props) {
       });
       if (!credential.identityToken) {
         console.warn('[Auth] Apple credential carried no identityToken');
-        showAuthError('signInAsync', 'Apple не вернул identityToken');
+        showAuthError('signInAsync', 'Apple не вернул identityToken', {
+          provider: 'apple',
+          code: 'no_identity_token',
+        });
         setLoadingProvider(null);
         return;
       }
@@ -240,7 +290,10 @@ export function AuthScreen({ navigation }: Props) {
       });
       if (error) {
         console.warn('[Auth] signInWithIdToken error:', error.message);
-        showAuthError('signInWithIdToken', error.message);
+        showAuthError('signInWithIdToken', error.message, {
+          provider: 'apple',
+          code: errCode(error),
+        });
         setLoadingProvider(null);
         return;
       }
@@ -266,7 +319,10 @@ export function AuthScreen({ navigation }: Props) {
           .eq('id', uid);
         if (pErr) {
           console.warn('[Auth] Apple name → profile update failed:', pErr.message);
-          showAuthError('запись профиля', pErr.message);
+          showAuthError('запись профиля', pErr.message, {
+            provider: 'apple',
+            code: errCode(pErr),
+          });
         }
       }
     } catch (e: any) {
@@ -274,9 +330,16 @@ export function AuthScreen({ navigation }: Props) {
       // молча выходим без Alert. Всё остальное — показываем.
       if (e?.code !== 'ERR_REQUEST_CANCELED') {
         console.warn('[Auth] Apple signIn exception:', e);
-        showAuthError('signInAsync', String(e?.message ?? e));
+        showAuthError('signInAsync', String(e?.message ?? e), {
+          provider: 'apple',
+          code: errCode(e),
+        });
       } else {
-        logEvent('auth_cancel', { provider: 'apple' });
+        logEvent('auth_cancel', {
+          provider: 'apple',
+          type: 'cancel',
+          ms: Date.now() - tapAtRef.current,
+        });
       }
       setLoadingProvider(null);
     }
