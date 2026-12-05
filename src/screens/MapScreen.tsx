@@ -160,7 +160,14 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
   // Lift the heat card / FAB above NearbyDogsSheet while it's open, in sync
   // with its own open/close animation.
   const [nearbySheetHeight, setNearbySheetHeight] = useState(SHEET_HEIGHT_FALLBACK);
-  const widgetsBottom = useRef(new Animated.Value(WIDGETS_BASE_BOTTOM)).current;
+  // Android: нижняя панель = её содержимое + высота системной панели навигации
+  // (у разных телефонов разная: кнопки ~48, жесты ~16–24), поэтому базу виджетов
+  // считаем от неё, а не константой. 131 = WIDGETS_BASE_BOTTOM − 34 (нижняя
+  // безопасная зона iPhone, под который подбиралась константа). На iOS — как было.
+  // Первая Android-сборка с Mapbox (05.12.2026): с константой 165 логотип Mapbox
+  // и кнопки наполовину уходили под панель.
+  const widgetsBase = Platform.OS === 'android' ? 131 + insets.bottom : WIDGETS_BASE_BOTTOM;
+  const widgetsBottom = useRef(new Animated.Value(widgetsBase)).current;
   const mapRef = useRef<MapView | null>(null);
 
   // Готовность карты = onMapReady произошёл И был onLayout с ненулевым размером.
@@ -261,7 +268,7 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
     // Fallback (first frame only): chip's resting top-from-bottom is
     // WIDGETS_BASE_BOTTOM + chip height; same DESIRED_GAP/margins as the function.
     top: 0, right: 0,
-    bottom: WIDGETS_BASE_BOTTOM + HEAT_CHIP_HEIGHT + 4 - 8 - insets.bottom,
+    bottom: widgetsBase + HEAT_CHIP_HEIGHT + 4 - 8 - insets.bottom,
     left: MAP_CHIP.left - 4,
   }));
   const measureHeatChip = useCallback(() => {
@@ -269,7 +276,7 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
       if (!w) return; // not laid out yet
       const fallback = {
         left: MAP_CHIP.left - 4,
-        bottom: WIDGETS_BASE_BOTTOM + HEAT_CHIP_HEIGHT + 4 - 8 - insets.bottom,
+        bottom: widgetsBase + HEAT_CHIP_HEIGHT + 4 - 8 - insets.bottom,
       };
       const next = mapAttributionInsets({ top: y, left: x }, screenH, insets.bottom, fallback);
       setMapAttribution((prev) => {
@@ -313,14 +320,14 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
 
   useEffect(() => {
     // Open: sit just above the sheet's top edge. Closed: rest at the base offset.
-    const target = nearbySheetVisible ? nearbySheetHeight + 16 : WIDGETS_BASE_BOTTOM;
+    const target = nearbySheetVisible ? nearbySheetHeight + 16 : widgetsBase;
     // 'bottom' is a layout prop — no native driver support, so both branches
     // animate on the JS thread (useNativeDriver: false).
     const animation = nearbySheetVisible
       ? Animated.spring(widgetsBottom, { toValue: target, useNativeDriver: false, tension: 65, friction: 11 })
       : Animated.timing(widgetsBottom, { toValue: target, duration: 250, easing: Easing.in(Easing.ease), useNativeDriver: false });
     animation.start();
-  }, [nearbySheetVisible, nearbySheetHeight, widgetsBottom]);
+  }, [nearbySheetVisible, nearbySheetHeight, widgetsBottom, widgetsBase]);
 
   // Live user position for the custom location marker. The marker slides to
   // each new fix instead of teleporting — see useSmoothedPosition.
@@ -668,11 +675,11 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
           // поэтому её вычитаем. Android: отступ считается от края вида карты
           // (карта под системной панелью навигации) — вычитать нечего, иначе
           // логотип уезжает под нижнюю панель (первая Android-сборка, 05.12.2026).
-          ornamentBottom={Platform.OS === 'android' ? WIDGETS_BASE_BOTTOM : WIDGETS_BASE_BOTTOM - insets.bottom}
+          ornamentBottom={Platform.OS === 'android' ? widgetsBase : WIDGETS_BASE_BOTTOM - insets.bottom}
           ornamentLeft={MAP_CHIP.left}
           // Низ карты закрыт панелью — «центр на мне» ставит точку в середину видимой
           // части (у Apple это делал mapPadding). Константа, не замер.
-          bottomInset={WIDGETS_BASE_BOTTOM}
+          bottomInset={widgetsBase}
           onReady={handleMapboxReady}
           onMarkerPress={(m) => { setSelectedFriendId(null); setDetailMarker(m); }}
           onFriendPress={(userId) => { setDetailMarker(null); setSelectedFriendId(userId); }}
