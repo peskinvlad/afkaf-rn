@@ -71,7 +71,7 @@
   <section data-lang="he" class="active" dir="rtl">
     <div class="card">
       <h1>מדיניות פרטיות</h1>
-      <p class="eff">בתוקף מ־30 בנובמבר 2026</p>
+      <p class="eff">בתוקף מ־5 בדצמבר 2026</p>
 
       <p>afkaf הוא אפליקציה לבעלי כלבים: מפת מפגעים ואזורי סכנה, ראייה של מי מטייל בקרבת מקום, ומעקב אחרי הטיולים שלכם. מסמך זה מסביר בכנות אילו נתונים אנחנו אוספים, לשם מה, והיכן הם נשמרים.</p>
 
@@ -89,6 +89,7 @@
         <li><b>צ׳ק־אין בגינות כלבים</b> — בזמן טיול, אם שהיתם כמה דקות בגינת כלבים או לחצתם „אני כאן", אנחנו שומרים שאתם בגינה (עד שתצאו, תסיימו את הטיול או לכל היותר שעתיים). בכרטיס הגינה השם שלכם ושם הכלב מוצגים: לכולם — אם לחצתם „אני כאן" או שהנראות שלכם „כולם"; רק לחברים — אם הנראות „חברים". אחרים רואים רק מספר. עם נראות „אף אחד" אין צ׳ק־אין.</li>
         <li><b>דיווחים וחסימות</b> — כשאתם מדווחים, אנחנו שומרים מי דיווח, על מה (סימון או משתמש), את הסיבה והערה אופציונלית; אנחנו בודקים את הדיווחים ידנית. כשאתם חוסמים משתמש, אנחנו שומרים את החסימה כדי להסתיר אתכם זה מזה; המשתמש החסום לא מקבל הודעה.</li>
         <li><b>אזור בית</b> — אם הגדרתם אזור פרטי סביב הבית, הוא נשמר <b>רק במכשיר שלכם</b> ואינו נשלח לשרת. משתמשים בו כדי להסתיר את מיקומכם כשאתם בתוכו.</li>
+        <li><b>התראות (אסימון Push)</b> — אם אישרתם התראות, אנחנו שומרים בשרת את כתובת המכשיר שלכם להתראות (אסימון Push), את שפת האפליקציה ואת הבחירה שלכם אם לקבל את ההתראה „חבר יצא לטיול". האסימון נמחק כשמתנתקים מהחשבון וכשמוחקים אותו. כשאתם יוצאים לטיול, החברים שלכם עשויים לקבל התראה עם השם שלכם ושם הכלב — בלי מיקום. אפשר לכבות זאת בהגדרות או לבטל בדקה הראשונה של הטיול.</li>
       </ul>
 
       <h2>3. לשם מה אנחנו משתמשים בנתונים</h2>
@@ -114,6 +115,7 @@
         <li><b>OpenWeatherMap</b> — מקבל קואורדינטות מקורבות כדי להחזיר מזג אוויר וטמפרטורת אספלט.</li>
         <li><b>Expo (EAS Update)</b> — בכל פתיחה האפליקציה בודקת אם יש עדכון. Expo מקבל מזהה התקנה אקראי, את גרסת האפליקציה והפלטפורמה ואת כתובת ה־IP שלכם — רק כדי לספק עדכונים.</li>
         <li><b>Apple Maps / Mapbox</b> — הצגת המפה (Mapbox — החל מגרסה 1.1.0). כדי להציג את המפה האפליקציה מורידה מ־Mapbox את חלקי המפה של האזור שעל המסך; Mapbox מקבל את כתובת ה־IP שלכם ואיזה אזור נטען. מסלולי טיולים, אזור הבית ופרטי החשבון אינם מועברים ל־Mapbox, והטלמטריה האופציונלית של Mapbox כבויה.</li>
+        <li><b>Expo (התראות Push) ו־Apple</b> — כדי למסור התראה, השרת שלנו מעביר לשירות ההתראות של Expo את אסימון ה־Push של המכשיר ואת טקסט ההתראה; Expo מעביר אותם ל־Apple (APNs), שמציגה את ההתראה בטלפון.</li>
       </ul>
 
       <h2>6. פרטיות כברירת מחדל</h2>
@@ -141,7 +143,7 @@
   <section data-lang="en" dir="ltr">
     <div class="card">
       <h1>Privacy Policy</h1>
-      <p class="eff">Effective 30 November 2026</p>
+      <p class="eff">Effective 5 December 2026</p>
 
       <p>afkaf is an app for dog owners: a map of hazards and danger zones, seeing who is walking nearby, and tracking your own walks. This document explains honestly what data we collect, why, and where it is stored.</p>
 
@@ -159,6 +161,7 @@
         <li><b>Dog park check-ins</b> — during a walk, if you stay in a dog park for a few minutes or tap "I'm here", we record that you are at the park (until you leave, end the walk, or for at most 2 hours). On the park card your name and your dog's name are shown: to everyone if you tapped "I'm here" or your visibility is "everyone"; only to friends if your visibility is "friends". Others see only a count. With visibility "nobody" there is no check-in.</li>
         <li><b>Reports and blocks</b> — when you report, we store who reported, what (a marker or a user), the reason and an optional comment; we review reports manually. When you block a user, we store the block to hide you from each other; the blocked user is not notified.</li>
         <li><b>Home zone</b> — if you set a private zone around your home, it is stored <b>only on your device</b> and never sent to our server. It is used to hide your location while you are inside it.</li>
+        <li><b>Notifications (push token)</b> — if you allow notifications, we store on our server your device's notification address (push token), the app language and your choice of whether to receive the “a friend started a walk” notification. The token is deleted when you sign out and when you delete your account. When you head out for a walk, your friends may get a notification with your first name and your dog's name — no location. You can turn this off in Settings or cancel it during the first minute of a walk.</li>
       </ul>
 
       <h2>3. Why we use it</h2>
@@ -184,6 +187,7 @@
         <li><b>OpenWeatherMap</b> — receives approximate coordinates to return local weather and asphalt temperature.</li>
         <li><b>Expo (EAS Update)</b> — on each launch the app checks for an update. Expo receives a random installation identifier, the app version and platform, and your IP address — only to deliver updates.</li>
         <li><b>Apple Maps / Mapbox</b> — map rendering (Mapbox from version 1.1.0). To draw the map, the app downloads map tiles from Mapbox for the area on screen; Mapbox receives your IP address and which area is being loaded. We do not send walk routes, your home zone or account data to Mapbox, and Mapbox's optional telemetry is switched off.</li>
+        <li><b>Expo (push notifications) and Apple</b> — to deliver a notification, our server sends Expo's push service the device's push token and the notification text; Expo passes them to Apple (APNs), which shows the notification on the phone.</li>
       </ul>
 
       <h2>6. Privacy by default</h2>
@@ -211,7 +215,7 @@
   <section data-lang="ru" dir="ltr">
     <div class="card">
       <h1>Политика конфиденциальности</h1>
-      <p class="eff">Действует с 30 ноября 2026 года</p>
+      <p class="eff">Действует с 5 декабря 2026 года</p>
 
       <p>afkaf — приложение для владельцев собак: карта опасностей и опасных зон, возможность видеть, кто гуляет рядом, и запись собственных прогулок. Этот документ честно объясняет, какие данные мы собираем, зачем и где они хранятся.</p>
 
@@ -229,6 +233,7 @@
         <li><b>Отметки на собачьих площадках</b> — во время прогулки, если вы провели на площадке несколько минут или нажали «Я здесь», мы записываем, что вы на площадке (пока не уйдёте, не закончите прогулку или максимум 2 часа). В карточке площадки ваше имя и кличка собаки видны: всем — если вы нажали «Я здесь» или ваша видимость «все»; только друзьям — если видимость «друзья». Остальные видят только число. При видимости «никто» отметки нет.</li>
         <li><b>Жалобы и блокировки</b> — когда вы жалуетесь, мы сохраняем, кто пожаловался, на что (метка или пользователь), причину и необязательный комментарий; жалобы мы разбираем вручную. Когда вы блокируете пользователя, мы сохраняем блокировку, чтобы скрыть вас друг от друга; заблокированному уведомление не приходит.</li>
         <li><b>Домашняя зона</b> — если вы задали приватную зону вокруг дома, она хранится <b>только на вашем устройстве</b> и не отправляется на сервер. Используется, чтобы скрывать ваше местоположение, пока вы внутри неё.</li>
+        <li><b>Уведомления (push-токен)</b> — если вы разрешили уведомления, мы сохраняем на сервере адрес вашего устройства для уведомлений (push-токен), язык приложения и ваш выбор, получать ли уведомление «друг начал прогулку». Токен удаляется при выходе из аккаунта и при его удалении. Когда вы выходите гулять, вашим друзьям может прийти уведомление с вашим именем и кличкой собаки — без координат. Это можно отключить в настройках или отменить в первую минуту прогулки.</li>
       </ul>
 
       <h2>3. Зачем мы это используем</h2>
@@ -254,6 +259,7 @@
         <li><b>OpenWeatherMap</b> — получает приблизительные координаты, чтобы вернуть погоду и температуру асфальта.</li>
         <li><b>Expo (EAS Update)</b> — при каждом запуске приложение проверяет, нет ли обновления. Expo получает случайный идентификатор установки, версию приложения и платформу и ваш IP-адрес — только чтобы доставить обновления.</li>
         <li><b>Apple Maps / Mapbox</b> — отрисовка карты (Mapbox — начиная с версии 1.1.0). Чтобы показать карту, приложение загружает у Mapbox фрагменты карты для участка на экране; Mapbox при этом получает ваш IP-адрес и то, какой участок загружается. Маршруты прогулок, домашнюю зону и данные аккаунта мы в Mapbox не передаём, необязательная телеметрия Mapbox отключена.</li>
+        <li><b>Expo (push-уведомления) и Apple</b> — чтобы доставить уведомление, наш сервер передаёт сервису уведомлений Expo push-токен устройства и текст уведомления; Expo передаёт их в Apple (APNs), который показывает уведомление на телефоне.</li>
       </ul>
 
       <h2>6. Приватность по умолчанию</h2>
