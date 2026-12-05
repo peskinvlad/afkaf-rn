@@ -42,13 +42,13 @@ import { FirstWalkTipCard } from '../components/FirstWalkTipCard';
 import { FirstWalkNotifCard } from '../components/FirstWalkNotifCard';
 import { LocateButton } from '../components/LocateButton';
 import { HeatChip, heatChipA11yLabel } from '../components/HeatChip';
-import NearbyDogsSheet from '../components/NearbyDogsSheet';
+import NearbyDogsSheet, { WaveState } from '../components/NearbyDogsSheet';
 import { ShareProfileSheet } from '../components/ShareProfileSheet';
 import { MapDebugOverlay } from '../components/MapDebugOverlay';
 import { mapAttributionInsets, MapAttributionInsets } from '../lib/mapInsets';
 import { MAP_CAMERA_ZOOM_RANGE } from '../lib/mapConfig';
 import { useFriends } from '../hooks/useFriends';
-import { sendFriendRequest } from '../lib/friendships';
+import { sendFriendRequest, waveNearby } from '../lib/friendships';
 import { supabase } from '../lib/supabase';
 import { Visibility } from './SettingsScreen';
 import { toWalkPath } from '../lib/walkHistory';
@@ -277,6 +277,22 @@ export function WalkScreen({ navigation }: Props) {
     if (error) console.warn('[WalkScreen] send friend request error:', error);
     await refreshFriends();
     setSendingFriendId(null);
+  }
+
+  // «Помахать лапой» скрытым соседям. Результат остаётся на карточке до конца
+  // показа экрана — повторное нажатие сервер всё равно отсёк бы (30 дней на
+  // человека, 3 вызова в сутки).
+  const [waveState, setWaveState] = useState<WaveState>('idle');
+  async function handleWaveNearby() {
+    if (waveState !== 'idle') return;
+    setWaveState('sending');
+    const res = await waveNearby();
+    if (res.ok) {
+      setWaveState(res.sent > 0 ? 'sent' : 'none');
+      if (res.sent > 0) await refreshFriends();
+    } else {
+      setWaveState(res.reason);
+    }
   }
 
   // Returning from the Friends screen (e.g. after accepting a request) refreshes
@@ -1945,6 +1961,8 @@ export function WalkScreen({ navigation }: Props) {
           sendingUserId={sendingFriendId}
           onCardPress={handleWalkNearbyCardPress}
           onInvite={() => setShareVisible(true)}
+          onWave={handleWaveNearby}
+          waveState={waveState}
         />
       </View>
 
