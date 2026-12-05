@@ -1710,7 +1710,9 @@ export function WalkScreen({ navigation }: Props) {
             // Константы, не замер. Панель стоит на безопасной зоне, Mapbox считает
             // отступ логотипа тоже от неё — поэтому insets.bottom тут не нужен.
             // Логотип — вплотную к панели, чип поднят над ним (MAPBOX_LOGO_ROW).
-            ornamentBottom={WALK_PANEL_CONTENT + WALK_CHIP_GAP}
+            // Android: отступ логотипа — от края вида карты, без авто-прибавки
+            // нижней безопасной зоны (см. MapScreen) → прибавляем её сами.
+            ornamentBottom={WALK_PANEL_CONTENT + WALK_CHIP_GAP + (Platform.OS === 'android' ? insets.bottom : 0)}
             ornamentLeft={14}
             // Центр follow — середина видимой части карты над нижней панелью.
             bottomInset={WALK_PANEL_CONTENT + insets.bottom}

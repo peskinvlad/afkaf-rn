@@ -664,7 +664,11 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
           // чипа; сам чип поднят над ними на MAPBOX_LOGO_ROW. Mapbox отсчитывает
           // отступ от безопасной зоны, а чип — от края экрана, поэтому вычитаем
           // insets.bottom.
-          ornamentBottom={WIDGETS_BASE_BOTTOM - insets.bottom}
+          // iOS: Mapbox сам прибавляет нижнюю безопасную зону к отступу логотипа,
+          // поэтому её вычитаем. Android: отступ считается от края вида карты
+          // (карта под системной панелью навигации) — вычитать нечего, иначе
+          // логотип уезжает под нижнюю панель (первая Android-сборка, 05.12.2026).
+          ornamentBottom={Platform.OS === 'android' ? WIDGETS_BASE_BOTTOM : WIDGETS_BASE_BOTTOM - insets.bottom}
           ornamentLeft={MAP_CHIP.left}
           // Низ карты закрыт панелью — «центр на мне» ставит точку в середину видимой
           // части (у Apple это делал mapPadding). Константа, не замер.
