@@ -72,6 +72,10 @@ export function FriendCard({
         {!!(entry.dog_name || entry.dog_breed) && (
           <Text style={styles.cardDog} numberOfLines={1}>{dogLine}</Text>
         )}
+        {/* Заявка пришла через «Помахать лапой» — человек гулял рядом. */}
+        {tab === 'incoming' && entry.via === 'wave' && (
+          <Text style={styles.cardDog} numberOfLines={1}>🐾 {t('friends.via_wave')}</Text>
+        )}
       </View>
       </TouchableOpacity>
 

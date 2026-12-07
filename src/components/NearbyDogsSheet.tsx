@@ -30,6 +30,19 @@ export type NearbyDog = {
   updatedAt: number;
 };
 
+// idle — кнопка; sending — крутилка; sent — заявка ушла; none — махать некому
+// (уже махали / уже есть заявка); limit — лимит на сутки; no_walk — нет своей
+// прогулки; error — сеть.
+export type WaveState = 'idle' | 'sending' | 'sent' | 'none' | 'limit' | 'no_walk' | 'error';
+
+const WAVE_STATUS_KEY: Record<Exclude<WaveState, 'idle' | 'sending'>, string> = {
+  sent: 'nearby.wave_sent',
+  none: 'nearby.wave_none',
+  limit: 'nearby.wave_limit',
+  no_walk: 'nearby.wave_no_walk',
+  error: 'nearby.wave_error',
+};
+
 type Props = {
   visible: boolean;
   onClose: () => void;
@@ -46,6 +59,10 @@ type Props = {
   onCardPress?: (userId: string) => void;
   // Opens ShareProfileSheet from the empty state (0 nearby).
   onInvite?: () => void;
+  // «Помахать лапой» скрытым соседям (карточка-лапка). Передаётся только там,
+  // где идёт своя прогулка (WalkScreen); без него лапка остаётся подсказкой.
+  onWave?: () => void;
+  waveState?: WaveState;
   bottomOffset?: number;
   onHeightChange?: (height: number) => void;
 };
@@ -107,7 +124,13 @@ const DogCard = ({
   return <View style={styles.card}>{inner}</View>;
 };
 
-const AnonymousCard = ({ count }: { count: number }) => {
+const AnonymousCard = ({
+  count, onWave, waveState = 'idle',
+}: {
+  count: number;
+  onWave?: () => void;
+  waveState?: WaveState;
+}) => {
   const { t } = useApp();
   const { font } = useTypography();
   const styles = useMemo(() => makeStyles(font), [font]);
@@ -119,14 +142,31 @@ const AnonymousCard = ({ count }: { count: number }) => {
         </View>
       </View>
       <Text style={styles.cardName}>{t('nearby.more_count', { n: count })}</Text>
-      <Text style={styles.cardBreed}>{t('nearby.add_friends')}</Text>
+      {!onWave ? (
+        // Карта без прогулки: помахать можно только на своей прогулке — подсказываем.
+        <Text style={styles.cardBreed}>{t('nearby.wave_hint')}</Text>
+      ) : waveState === 'sending' ? (
+        <ActivityIndicator size="small" color={colors.primary} style={styles.cardAction} />
+      ) : waveState === 'idle' ? (
+        <TouchableOpacity
+          style={[styles.addPill, styles.cardAction]}
+          onPress={onWave}
+          activeOpacity={0.8}
+          hitSlop={{ top: 6, right: 6, bottom: 6, left: 6 }}
+          accessibilityRole="button"
+        >
+          <Text style={styles.addPillTxt} numberOfLines={1}>{t('nearby.wave')}</Text>
+        </TouchableOpacity>
+      ) : (
+        <Text style={[styles.cardStatus, styles.cardAction]} numberOfLines={2}>{t(WAVE_STATUS_KEY[waveState])}</Text>
+      )}
     </View>
   );
 };
 
 export default function NearbyDogsSheet({
   visible, onClose, dogs, anonymousCount, locationAvailable, onEnableLocation,
-  statusByUser, onAddFriend, sendingUserId, onCardPress, onInvite, bottomOffset = 0, onHeightChange,
+  statusByUser, onAddFriend, sendingUserId, onCardPress, onInvite, onWave, waveState, bottomOffset = 0, onHeightChange,
 }: Props) {
   const { t } = useApp();
   const { font } = useTypography();
@@ -221,7 +261,7 @@ export default function NearbyDogsSheet({
                 onCardPress={onCardPress}
               />
             ))}
-            {anonymousCount > 0 && <AnonymousCard count={anonymousCount} />}
+            {anonymousCount > 0 && <AnonymousCard count={anonymousCount} onWave={onWave} waveState={waveState} />}
           </ScrollView>
         </>
       )}

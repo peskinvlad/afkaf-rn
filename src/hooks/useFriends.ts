@@ -21,6 +21,8 @@ export interface FriendEntry {
   dog_name: string | null;
   dog_breed: string | null;
   dog_icon: string | null;
+  // Откуда заявка: 'wave' = «помахали лапой» на прогулке (wave_nearby).
+  via: string | null;
 }
 
 interface FriendshipRow {
@@ -28,6 +30,7 @@ interface FriendshipRow {
   requester_id: string;
   addressee_id: string;
   status: FriendshipStatus;
+  via: string | null;
 }
 
 export interface UseFriendsResult {
@@ -65,7 +68,7 @@ export function useFriends(): UseFriendsResult {
 
     const { data: rows, error } = await supabase
       .from('friendships')
-      .select('id, requester_id, addressee_id, status')
+      .select('id, requester_id, addressee_id, status, via')
       .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`);
 
     if (error) {
@@ -98,6 +101,7 @@ export function useFriends(): UseFriendsResult {
         // get_user_previews doesn't return breed; the card falls back gracefully.
         dog_breed: null,
         dog_icon: preview?.dog_avatar ?? null,
+        via: row.via ?? null,
       };
     }
 

@@ -21,6 +21,7 @@ import { supabase } from '../lib/supabase';
 import { resolveBreedLabel } from '../lib/breeds';
 import { formatDogAgeDisplay } from '../lib/dogAge';
 import { clearLocalUserData } from '../lib/localReset';
+import { unregisterPushToken } from '../lib/pushToken';
 import { useToast } from '../components/Toast';
 import { useTypography } from '../theme/fonts';
 import { colors, radii, shadows } from '../theme/tokens';
@@ -205,6 +206,7 @@ export function ProfileScreen({ navigation }: Props) {
           text: t('profile.logout'),
           style: 'destructive',
           onPress: async () => {
+            await unregisterPushToken(); // до signOut: потом сервер не узнает, чей токен
             const { error } = await supabase.auth.signOut();
             await clearLocalUserData(); // home zone / queued walks / dev overrides
             navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
@@ -263,6 +265,7 @@ export function ProfileScreen({ navigation }: Props) {
         Alert.alert(t('profile.deleteError'), msg);
         return;
       }
+      await unregisterPushToken(); // строка на сервере уже удалена каскадом — чистим локальное
       await supabase.auth.signOut();
       await clearLocalUserData(); // home zone / queued walks / dev overrides
       navigation.reset({ index: 0, routes: [{ name: 'Main' }] });

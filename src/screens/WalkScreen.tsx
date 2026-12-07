@@ -40,15 +40,20 @@ import { UserLocationMarker } from '../components/UserLocationMarker';
 import { MapMarkerIcon } from '../components/MapMarkerIcon';
 import { FirstWalkTipCard } from '../components/FirstWalkTipCard';
 import { FirstWalkNotifCard } from '../components/FirstWalkNotifCard';
+import { WalkAnnounceBanner } from '../components/WalkAnnounceBanner';
+import {
+  ANNOUNCE_DELAY_MS, ANNOUNCE_REPEAT_MS, isQuietHoursNow,
+  loadAnnounceEnabled, loadLastAnnounceAt, saveLastAnnounceAt,
+} from '../lib/walkAnnounce';
 import { LocateButton } from '../components/LocateButton';
 import { HeatChip, heatChipA11yLabel } from '../components/HeatChip';
-import NearbyDogsSheet from '../components/NearbyDogsSheet';
+import NearbyDogsSheet, { WaveState } from '../components/NearbyDogsSheet';
 import { ShareProfileSheet } from '../components/ShareProfileSheet';
 import { MapDebugOverlay } from '../components/MapDebugOverlay';
 import { mapAttributionInsets, MapAttributionInsets } from '../lib/mapInsets';
 import { MAP_CAMERA_ZOOM_RANGE } from '../lib/mapConfig';
 import { useFriends } from '../hooks/useFriends';
-import { sendFriendRequest } from '../lib/friendships';
+import { sendFriendRequest, waveNearby } from '../lib/friendships';
 import { supabase } from '../lib/supabase';
 import { Visibility } from './SettingsScreen';
 import { toWalkPath } from '../lib/walkHistory';
@@ -265,7 +270,7 @@ export function WalkScreen({ navigation }: Props) {
   const { markers, waterSources } = useMapMarkers();
   const { dogs: nearbyDogs, hiddenCount: nearbyHiddenCount, locationAvailable: nearbyLocationAvailable, refresh: refreshNearby } = useNearbyDogs(userLocation);
   const nearbyTotal = nearbyDogs.length + nearbyHiddenCount;
-  const { statusByUser: friendStatusByUser, incomingCount, refresh: refreshFriends } = useFriends();
+  const { friends: acceptedFriends, loading: friendsLoading, statusByUser: friendStatusByUser, incomingCount, refresh: refreshFriends } = useFriends();
   const [nearbySheetVisible, setNearbySheetVisible] = useState(false);
   const [sendingFriendId, setSendingFriendId] = useState<string | null>(null);
   const [shareVisible, setShareVisible] = useState(false);
@@ -277,6 +282,22 @@ export function WalkScreen({ navigation }: Props) {
     if (error) console.warn('[WalkScreen] send friend request error:', error);
     await refreshFriends();
     setSendingFriendId(null);
+  }
+
+  // «Помахать лапой» скрытым соседям. Результат остаётся на карточке до конца
+  // показа экрана — повторное нажатие сервер всё равно отсёк бы (30 дней на
+  // человека, 3 вызова в сутки).
+  const [waveState, setWaveState] = useState<WaveState>('idle');
+  async function handleWaveNearby() {
+    if (waveState !== 'idle') return;
+    setWaveState('sending');
+    const res = await waveNearby();
+    if (res.ok) {
+      setWaveState(res.sent > 0 ? 'sent' : 'none');
+      if (res.sent > 0) await refreshFriends();
+    } else {
+      setWaveState(res.reason);
+    }
   }
 
   // Returning from the Friends screen (e.g. after accepting a request) refreshes
@@ -564,9 +585,74 @@ export function WalkScreen({ navigation }: Props) {
     return true;
   }
 
+  // ── «Сообщать друзьям о прогулке» (lib/walkAnnounce) ─────────────────────────
+  // Пуш «друг на прогулке» сервер шлёт только про строку active_walks с
+  // announce = true. Первую минуту прогулки решение «pending» (пишем false) и
+  // висит баннер с «Не сообщать»; дальше — 'yes' (флаг true, пуш уходит) или
+  // 'no' (отменили в баннере либо выключено в Настройках) до конца прогулки.
+  const announceDecision = useRef<'pending' | 'yes' | 'no'>('pending');
+  const announceEndsAtMs = walkStartedAtMs + ANNOUNCE_DELAY_MS;
+  const announceNoted = useRef(false);
+  const [announceBannerVisible, setAnnounceBannerVisible] = useState(false);
+
+  // Текущее значение флага для записи в active_walks. Минута истекла без
+  // решения (баннер не дожил, таймер уснул в фоне) → считаем «сообщать».
+  function resolveAnnounce(): boolean {
+    if (announceDecision.current === 'pending' && Date.now() >= announceEndsAtMs) {
+      announceDecision.current = 'yes';
+    }
+    return announceDecision.current === 'yes';
+  }
+
+  // Флаг true дошёл до сервера — запоминаем время (зеркало правила «раз в 3 ч»).
+  function noteAnnounced() {
+    if (announceNoted.current) return;
+    announceNoted.current = true;
+    void saveLastAnnounceAt(Date.now());
+  }
+
+  // Решение принято — не ждём следующего 60-с пинга, сразу обновляем строку.
+  function settleAnnounce(decision: 'yes' | 'no') {
+    announceDecision.current = decision;
+    setAnnounceBannerVisible(false);
+    if (decision === 'yes' && latestPos.current && !finishingRef.current) {
+      void pingActiveWalkRow(latestPos.current);
+    }
+  }
+
+  // Один раз после старта трека: нужен ли баннер. Гостю и при видимости «никто»
+  // строки нет вовсе; без друзей, в тихие часы и когда недавно уже сообщали —
+  // пуш никому не уйдёт, спрашивать не о чем.
+  const announceInitDone = useRef(false);
+  useEffect(() => {
+    if (!trackingStarted || friendsLoading || announceInitDone.current) return;
+    announceInitDone.current = true;
+    if (isGuest) return;
+    (async () => {
+      if (!(await loadAnnounceEnabled())) {
+        settleAnnounce('no');
+        return;
+      }
+      const [visibility, lastAt] = await Promise.all([
+        AsyncStorage.getItem('privacy_visibility'),
+        loadLastAnnounceAt(),
+      ]);
+      const worthAsking =
+        visibility !== 'nobody' &&
+        acceptedFriends.length > 0 &&
+        !isQuietHoursNow() &&
+        Date.now() - lastAt > ANNOUNCE_REPEAT_MS &&
+        Date.now() < announceEndsAtMs;
+      if (announceDecision.current !== 'pending') return;
+      if (worthAsking) setAnnounceBannerVisible(true);
+      else settleAnnounce('yes');
+    })();
+  }, [trackingStarted, friendsLoading]);
+
   // Create the presence row (first publish). Upsert so it also recovers a row
   // a previous session may have left behind for this user.
   async function createActiveWalkRow(pt: LatLng) {
+    const announce = resolveAnnounce();
     const { error } = await supabase.from('active_walks').upsert(
       {
         user_id: activeWalkUserId.current,
@@ -577,10 +663,12 @@ export function WalkScreen({ navigation }: Props) {
         visibility: activeWalkVisibility.current,
         started_at: activeWalkStartedAt.current,
         updated_at: new Date().toISOString(),
+        announce,
       },
       { onConflict: 'user_id' }
     );
     if (!error) {
+      if (announce) noteAnnounced();
       activeWalkRowExists.current = true;
       setIsPublishing(true);
       lastActiveWalkSyncAt.current = Date.now();
@@ -589,15 +677,18 @@ export function WalkScreen({ navigation }: Props) {
 
   async function pingActiveWalkRow(pt: LatLng) {
     if (!activeWalkRowExists.current || !activeWalkUserId.current) return;
-    await supabase
+    const announce = resolveAnnounce();
+    const { error } = await supabase
       .from('active_walks')
       .update({
         lat: pt.latitude,
         lng: pt.longitude,
         distance_km: distanceKmRef.current,
         updated_at: new Date().toISOString(),
+        announce,
       })
       .eq('user_id', activeWalkUserId.current);
+    if (!error && announce) noteAnnounced();
   }
 
   async function stopActiveWalkRow() {
@@ -1835,6 +1926,17 @@ export function WalkScreen({ navigation }: Props) {
           <Text style={styles.nearbyArrow}>▼</Text>
         </TouchableOpacity>
 
+        {/* «Через минуту друзья узнают о прогулке» — минута на «Не сообщать» */}
+        {announceBannerVisible && (
+          <WalkAnnounceBanner
+            endsAtMs={announceEndsAtMs}
+            t={t}
+            rtl={rtl}
+            onTimeout={() => settleAnnounce('yes')}
+            onCancel={() => { announceDecision.current = 'no'; }}
+          />
+        )}
+
         {/* Guest banner */}
         {bannerVisible && (
           <View style={styles.banner}>
@@ -1945,6 +2047,8 @@ export function WalkScreen({ navigation }: Props) {
           sendingUserId={sendingFriendId}
           onCardPress={handleWalkNearbyCardPress}
           onInvite={() => setShareVisible(true)}
+          onWave={handleWaveNearby}
+          waveState={waveState}
         />
       </View>
 
