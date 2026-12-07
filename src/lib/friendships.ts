@@ -40,7 +40,30 @@ export async function sendFriendRequest(addresseeId: string): Promise<string | n
   if (!user) return 'not_authenticated';
   const { error } = await supabase
     .from('friendships')
-    .insert({ requester_id: user.id, addressee_id: addresseeId, status: 'pending' });
+    .insert({ requester_id: user.id, addressee_id: addresseeId, status: 'pending', via: 'nearby' });
   if (!error) logEvent('friend_request_sent', { via: 'nearby' });
   return error?.message ?? null;
+}
+
+// «Помахать лапой» — заявка скрытым соседям (серая лапка «ещё N рядом»).
+// Клиент НЕ знает, кто они: RPC wave_nearby (SECURITY DEFINER) сама находит
+// гуляющих рядом в режиме «только друзья» и кладёт им pending-заявку от нас;
+// назад приходит только число отправленных. Работает только во время своей
+// прогулки (место сервер берёт из нашей строки active_walks). Правила и лимиты —
+// supabase/functions/wave_nearby.sql.
+export type WaveResult =
+  | { ok: true; sent: number }
+  | { ok: false; reason: 'limit' | 'no_walk' | 'error' };
+
+export async function waveNearby(): Promise<WaveResult> {
+  const { data, error } = await supabase.rpc('wave_nearby');
+  if (error) {
+    if (error.code === 'PT429') return { ok: false, reason: 'limit' };
+    if (error.code === 'PT409') return { ok: false, reason: 'no_walk' };
+    console.warn('[friendships] wave_nearby error:', error.message);
+    return { ok: false, reason: 'error' };
+  }
+  const sent = typeof data === 'number' ? data : 0;
+  if (sent > 0) logEvent('friend_wave_sent', { n: sent });
+  return { ok: true, sent };
 }
