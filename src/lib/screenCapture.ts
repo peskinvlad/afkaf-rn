@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 
 // Обёртка над expo-screen-capture с гардом нативного модуля (как notifications.ts):
@@ -34,7 +35,16 @@ export function usePreventScreenCapture(key: string, active: boolean = true): vo
 
 // Сообщает ПОСЛЕ того, как пользователь сделал скриншот (сам снимок не отменить).
 // Возвращает функцию отписки.
+//
+// Android: детекция скриншота в expo-screen-capture ниже API 34 читает MediaStore
+// и требует медиа-разрешение (READ_MEDIA_IMAGES на 33, READ_EXTERNAL_STORAGE на
+// ≤32) — а мы их блокируем ради Play-политики по фото/видео. На Android 14+
+// (API 34) используется DETECT_SCREEN_CAPTURE (обычное install-time разрешение,
+// без доступа к фото) — там детекция работает. На более старых Android тихо
+// отключаем предупреждение: не вешаем слушатель, разрешение НЕ запрашиваем,
+// ошибки нет. iOS никаких разрешений не требует — поведение прежнее.
 export function onScreenshot(listener: () => void): () => void {
+  if (Platform.OS === 'android' && Number(Platform.Version) < 34) return () => {};
   const S = lib();
   if (!S) return () => {};
   const sub = S.addScreenshotListener(listener);

@@ -129,12 +129,16 @@ export function DogProfileScreen({ navigation, route }: Props) {
   }, [dogId]);
 
   // ── Request media permission once on mount ─────────────────────────────────
-  // Calling requestMediaLibraryPermissionsAsync() inside the press handler can
-  // trigger a system permission dialog that visually "leaves" the screen.
-  // We request it eagerly on mount so the dialog (if needed) appears once and
-  // the permission is cached; subsequent pickPhoto calls skip the dialog.
+  // Android: the system photo picker needs NO gallery permission (we block
+  // READ_MEDIA_IMAGES/VIDEO for Google Play's photo & video policy), so we never
+  // request it — pickPhoto goes straight to the picker below.
+  // iOS: calling requestMediaLibraryPermissionsAsync() inside the press handler
+  // can trigger a system dialog that visually "leaves" the screen. We request it
+  // eagerly on mount so the dialog (if needed) appears once and is cached;
+  // subsequent pickPhoto calls skip the dialog.
   const mediaPermGranted = useRef(false);
   useEffect(() => {
+    if (Platform.OS === 'android') return;
     ImagePicker.requestMediaLibraryPermissionsAsync().then(({ status }) => {
       mediaPermGranted.current = status === 'granted';
     });
@@ -142,7 +146,9 @@ export function DogProfileScreen({ navigation, route }: Props) {
 
   // ── Pick photo ──────────────────────────────────────────────────────────────
   async function pickPhoto() {
-    if (!mediaPermGranted.current) {
+    // iOS only: gate on the cached media permission. On Android the system photo
+    // picker needs no permission, so we skip straight to launchImageLibraryAsync.
+    if (Platform.OS !== 'android' && !mediaPermGranted.current) {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       mediaPermGranted.current = status === 'granted';
       if (status !== 'granted') return;
