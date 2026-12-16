@@ -23,6 +23,8 @@ import {
 } from '../lib/notifPrefs';
 import { syncBirthdayNotifications } from '../lib/birthdayNotif';
 import { colors, radii, shadows, spacing, typography } from '../theme/tokens';
+import { loadAnnounceEnabled, setAnnounceEnabled } from '../lib/walkAnnounce';
+import { FRIEND_WALK_NOTIF_KEY, loadFriendWalkEnabled, syncPushToken } from '../lib/pushToken';
 
 export type Visibility = 'everyone' | 'friends' | 'nobody';
 
@@ -120,6 +122,10 @@ export function SettingsScreen({ navigation }: any) {
   });
   // №6 «С днём рождения» — отдельный флаг (не уведомление прогулки)
   const [birthdayOn, setBirthdayOn] = useState(true);
+  // Серверный пуш «друг начал прогулку»: получать ли его (friendWalkOn) и
+  // сообщать ли друзьям о своих прогулках (announceOn). Оба по умолчанию вкл.
+  const [friendWalkOn, setFriendWalkOn] = useState(true);
+  const [announceOn, setAnnounceOn] = useState(true);
 
   // Load all persisted values when screen focuses
   useFocusEffect(
@@ -131,6 +137,8 @@ export function SettingsScreen({ navigation }: any) {
       });
       loadNotifEnabled().then(setNotifTypes);
       loadBirthdayEnabled().then(setBirthdayOn);
+      loadFriendWalkEnabled().then(setFriendWalkOn);
+      loadAnnounceEnabled().then(setAnnounceOn);
     }, []),
   );
 
@@ -152,6 +160,19 @@ export function SettingsScreen({ navigation }: any) {
     setBirthdayOn(value);
     await setBirthdayEnabled(value);
     void syncBirthdayNotifications(t);
+  }
+
+  // Выключатель живёт на сервере в строке push-токена — сразу пересылаем её.
+  async function handleFriendWalkToggle(value: boolean) {
+    setFriendWalkOn(value);
+    await AsyncStorage.setItem(FRIEND_WALK_NOTIF_KEY, value ? 'true' : 'false');
+    void syncPushToken(lang, true);
+  }
+
+  // Действует со следующей прогулки: флаг announce читается при её старте.
+  function handleAnnounceToggle(value: boolean) {
+    setAnnounceOn(value);
+    void setAnnounceEnabled(value);
   }
 
   const langLabel = (code: string) => code.toUpperCase();
@@ -210,6 +231,27 @@ export function SettingsScreen({ navigation }: any) {
           <Row>
             <Text style={styles.visibilityDesc}>{t(`settings.privacy.desc_${visibility}`)}</Text>
           </Row>
+
+          {/* Сообщать друзьям о моих прогулках (пуш «друг на прогулке») */}
+          {!isGuest && visibility !== 'nobody' && (
+            <>
+              <Row>
+                <View style={styles.rowLeft}>
+                  <Text style={styles.rowIcon}>📣</Text>
+                  <Text style={styles.rowLabel}>{t('settings.privacy.announce')}</Text>
+                </View>
+                <Switch
+                  value={announceOn}
+                  onValueChange={handleAnnounceToggle}
+                  trackColor={{ false: colors.border, true: colors.primaryMid }}
+                  thumbColor={announceOn ? colors.primary : colors.textSoft}
+                />
+              </Row>
+              <Row>
+                <Text style={styles.visibilityDesc}>{t('settings.privacy.announce_desc')}</Text>
+              </Row>
+            </>
+          )}
 
           {/* Home radius */}
           <Row last={isGuest}>
@@ -275,6 +317,20 @@ export function SettingsScreen({ navigation }: any) {
                 />
               </Row>
             ))}
+            {!isGuest && (
+              <Row>
+                <View style={styles.rowLeft}>
+                  <Text style={styles.rowIcon}>🐕</Text>
+                  <Text style={styles.rowLabel}>{t('settings.notifications.type.friend_walk')}</Text>
+                </View>
+                <Switch
+                  value={friendWalkOn}
+                  onValueChange={handleFriendWalkToggle}
+                  trackColor={{ false: colors.border, true: colors.primaryMid }}
+                  thumbColor={friendWalkOn ? colors.primary : colors.textSoft}
+                />
+              </Row>
+            )}
             <Row last>
               <View style={styles.rowLeft}>
                 <Text style={styles.rowIcon}>🎂</Text>

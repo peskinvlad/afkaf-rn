@@ -49,3 +49,21 @@ CREATE EVENT TRIGGER ensure_rls
   ON ddl_command_end
   WHEN TAG IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
   EXECUTE FUNCTION public.rls_auto_enable();
+
+-- Добавлен 2026-12-03 (серверные пуши, docs/SERVER-PUSH-PLAN.md). Новая строка
+-- прогулки → пуш друзьям «друг на прогулке» (функция —
+-- functions/active_walks_notify_friends.sql). Только INSERT: upsert существующей
+-- строки — это UPDATE и триггер не будит.
+DROP TRIGGER IF EXISTS active_walks_notify_friends ON public.active_walks;
+CREATE TRIGGER active_walks_notify_friends
+  AFTER INSERT ON public.active_walks
+  FOR EACH ROW EXECUTE FUNCTION public.active_walks_notify_friends();
+
+-- Добавлен 2026-12-05. Клиент первую минуту прогулки держит announce = false
+-- (баннер «Не сообщать»), затем ставит true — это UPDATE, который и будит пуш.
+-- Обычные пинги (announce не меняется) триггер не трогают.
+DROP TRIGGER IF EXISTS active_walks_notify_friends_announce ON public.active_walks;
+CREATE TRIGGER active_walks_notify_friends_announce
+  AFTER UPDATE OF announce ON public.active_walks
+  FOR EACH ROW WHEN (NEW.announce AND NOT OLD.announce)
+  EXECUTE FUNCTION public.active_walks_notify_friends();

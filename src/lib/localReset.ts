@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { HOME_ZONE_KEYS } from './privacyZone';
 import { PENDING_KEY } from './walkHistory';
 import { AUTO_FINISHED_KEY } from './walkFinalize';
+import { ANNOUNCE_WALKS_KEY, LAST_ANNOUNCE_AT_KEY } from './walkAnnounce';
 import {
   DEV_ASPHALT_OVERRIDE_KEY,
   DEV_VOTE_OWN_KEY,
@@ -20,6 +21,8 @@ export async function clearLocalUserData(): Promise<void> {
     await AsyncStorage.multiRemove([
       ...HOME_ZONE_KEYS,
       'privacy_visibility', // walk visibility (SettingsScreen/WalkScreen/DevPanel)
+      ANNOUNCE_WALKS_KEY, // «сообщать друзьям о моих прогулках»
+      LAST_ANNOUNCE_AT_KEY,
       PENDING_KEY,
       AUTO_FINISHED_KEY,
       DEV_ASPHALT_OVERRIDE_KEY,

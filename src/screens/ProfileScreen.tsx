@@ -21,6 +21,7 @@ import { supabase } from '../lib/supabase';
 import { resolveBreedLabel } from '../lib/breeds';
 import { formatDogAgeDisplay } from '../lib/dogAge';
 import { clearLocalUserData } from '../lib/localReset';
+import { unregisterPushToken } from '../lib/pushToken';
 import { useToast } from '../components/Toast';
 import { useTypography } from '../theme/fonts';
 import { colors, radii, shadows } from '../theme/tokens';
@@ -205,6 +206,7 @@ export function ProfileScreen({ navigation }: Props) {
           text: t('profile.logout'),
           style: 'destructive',
           onPress: async () => {
+            await unregisterPushToken(); // до signOut: потом сервер не узнает, чей токен
             const { error } = await supabase.auth.signOut();
             await clearLocalUserData(); // home zone / queued walks / dev overrides
             navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
@@ -263,6 +265,7 @@ export function ProfileScreen({ navigation }: Props) {
         Alert.alert(t('profile.deleteError'), msg);
         return;
       }
+      await unregisterPushToken(); // строка на сервере уже удалена каскадом — чистим локальное
       await supabase.auth.signOut();
       await clearLocalUserData(); // home zone / queued walks / dev overrides
       navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
@@ -705,7 +708,7 @@ const makeStyles = (ty: ReturnType<typeof useTypography>) => StyleSheet.create({
   },
   dogTraitsRow: { flexDirection: 'row' },
   dogTrait: { flex: 1, alignItems: 'center', gap: 3 },
-  dogTraitLabel: { fontSize: 10, fontFamily: ty.font.heading, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 },
+  dogTraitLabel: { fontSize: 11, fontFamily: ty.font.heading, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 },
   dogTraitValue: { fontSize: 13, fontFamily: ty.font.bodyBold, color: colors.ink },
   dogTagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12, justifyContent: 'center' },
   dogTag: { paddingVertical: 5, paddingHorizontal: 10, borderRadius: radii.full, backgroundColor: colors.primaryLight },
@@ -723,7 +726,7 @@ const makeStyles = (ty: ReturnType<typeof useTypography>) => StyleSheet.create({
   badgeCellLocked: { opacity: 0.35 },
   badgeCellEmoji: { fontSize: 26 },
   badgeCellLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: ty.font.bodyBold,
     color: colors.ink,
     textAlign: 'center',
@@ -759,7 +762,7 @@ const makeStyles = (ty: ReturnType<typeof useTypography>) => StyleSheet.create({
   walkStats: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: 16 },
   walkStatCol: { alignItems: 'center', gap: 2 },
   walkStatValue: { fontSize: 14, fontFamily: ty.font.heading, color: colors.ink },
-  walkStatLabel: { fontSize: 10, fontFamily: ty.font.bodyBold, color: colors.textMuted, textTransform: 'uppercase' },
+  walkStatLabel: { fontSize: 11, fontFamily: ty.font.bodyBold, color: colors.textMuted, textTransform: 'uppercase' },
 
   // Avatar modal
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },

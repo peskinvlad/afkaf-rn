@@ -16,6 +16,7 @@ import { closeParkCheckin } from '../lib/parkCheckin';
 import type { AutoFinishReason } from '../lib/autoFinish';
 import { emitDevSettingsChange } from '../constants/dev';
 import { syncBirthdayNotifications } from '../lib/birthdayNotif';
+import { syncPushToken } from '../lib/pushToken';
 
 export interface HeatData {
   status: HeatStatus;
@@ -343,6 +344,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void syncBirthdayNotifications(tFn);
   }, [tFn, isGuest]);
+
+  // Push-токен для серверных пушей: записать после входа / при старте с живой
+  // сессией / при смене языка (язык хранится рядом с токеном — на нём сервер
+  // пишет текст). Гостю не нужен; разрешение здесь не запрашивается.
+  useEffect(() => {
+    if (!isGuest) void syncPushToken(lang);
+  }, [lang, isGuest]);
 
   return (
     <AppContext.Provider

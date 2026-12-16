@@ -336,3 +336,43 @@ CREATE TABLE public.trusted_users (
   CONSTRAINT trusted_users_pkey PRIMARY KEY (user_id),
   CONSTRAINT trusted_users_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE
 );
+
+-- ============================================================
+-- push_tokens — токены устройств для серверных пушей (03.12.2026,
+-- docs/SERVER-PUSH-PLAN.md, шаг 1). RLS включён, политик и грантов для
+-- anon/authenticated нет: клиент пишет только через RPC register_push_token /
+-- unregister_push_token, читает только серверная функция отправки (service_role).
+-- ============================================================
+CREATE TABLE public.push_tokens (
+  token       text        NOT NULL,              -- ExponentPushToken[...]
+  user_id     uuid        NOT NULL,
+  platform    text        NOT NULL,
+  lang        text        NOT NULL DEFAULT 'he',
+  friend_walk boolean     NOT NULL DEFAULT true, -- выключатель «друг вышел гулять»
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT push_tokens_pkey PRIMARY KEY (token),
+  CONSTRAINT push_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE,
+  CONSTRAINT push_tokens_platform_check CHECK (platform = ANY (ARRAY['ios'::text, 'android'::text])),
+  CONSTRAINT push_tokens_lang_check CHECK (lang = ANY (ARRAY['he'::text, 'en'::text, 'ru'::text]))
+);
+-- NB: индекс: CREATE INDEX push_tokens_user_id_idx ON (user_id);
+
+-- ============================================================
+-- push_log — журнал отправок серверных пушей (03.12.2026) = защита от повторов
+-- (один пуш про одного человека за 3 часа). RLS включён, клиенту закрыто.
+-- ============================================================
+CREATE TABLE public.push_log (
+  id       bigint      GENERATED ALWAYS AS IDENTITY,
+  kind     text        NOT NULL,               -- 'friend_walk' | 'friend_park'
+  actor_id uuid        NOT NULL,               -- кто вышел гулять
+  sent_at  timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT push_log_pkey PRIMARY KEY (id)
+);
+-- NB: индекс: CREATE INDEX push_log_actor_idx ON (actor_id, kind, sent_at DESC);
+
+-- ============================================================
+-- active_walks.announce (05.12.2026) — «сообщать друзьям о прогулке».
+-- Пуш «друг на прогулке» уходит только про строку с announce = true.
+-- DEFAULT true: старые сборки колонку не шлют и ведут себя как раньше.
+-- ============================================================
+-- ALTER TABLE public.active_walks ADD COLUMN announce boolean NOT NULL DEFAULT true;

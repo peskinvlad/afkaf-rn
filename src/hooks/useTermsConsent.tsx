@@ -11,6 +11,7 @@ import React, {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { clearLocalUserData } from '../lib/localReset';
+import { unregisterPushToken } from '../lib/pushToken';
 import { navigationRef } from '../lib/navigationRef';
 import { TERMS_VERSION } from '../constants/links';
 import { TermsConsentScreen } from '../components/TermsConsentScreen';
@@ -203,6 +204,7 @@ export function TermsConsentProvider({ children }: { children: ReactNode }) {
     settleWaiters(false);
     // Без сети глобальный signOut возвращает ошибку и сессию НЕ снимает —
     // тогда выходим локально, чтобы «Выйти» работал всегда.
+    await unregisterPushToken(); // до signOut
     const { error } = await supabase.auth.signOut();
     if (error) await supabase.auth.signOut({ scope: 'local' });
     await clearLocalUserData(); // как обычный выход в ProfileScreen
