@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { fetchMyDogs } from './myDogs';
 import {
   isNotificationsAvailable,
   ensureNotifChannels,
@@ -45,10 +46,12 @@ async function doSync(t: TFn): Promise<void> {
 
   const items: BirthdayNotifInput[] = [];
   if (enabled && userId) {
-    const { data: dogs, error } = await supabase
-      .from('dogs')
-      .select('id, name, birth_date, birth_date_approx')
-      .eq('owner_id', userId);
+    const { data: dogs, error } = await fetchMyDogs<{
+      id: string;
+      name: string | null;
+      birth_date: string | null;
+      birth_date_approx: boolean | null;
+    }>(userId, 'id, name, birth_date, birth_date_approx');
     // Нет сети / ошибка запроса — старое расписание не трогаем.
     if (error) {
       console.warn('[birthdayNotif] dogs load failed:', error.message);

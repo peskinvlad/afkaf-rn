@@ -24,7 +24,8 @@ import {
 import { syncBirthdayNotifications } from '../lib/birthdayNotif';
 import { colors, radii, shadows, spacing, typography } from '../theme/tokens';
 import { loadAnnounceEnabled, setAnnounceEnabled } from '../lib/walkAnnounce';
-import { FRIEND_WALK_NOTIF_KEY, loadFriendWalkEnabled, syncPushToken } from '../lib/pushToken';
+import { CO_WALK_NOTIF_KEY, FRIEND_WALK_NOTIF_KEY, loadCoWalkEnabled, loadFriendWalkEnabled, syncPushToken } from '../lib/pushToken';
+import { getMyDogsStats } from '../lib/dogSharing';
 
 export type Visibility = 'everyone' | 'friends' | 'nobody';
 
@@ -126,6 +127,9 @@ export function SettingsScreen({ navigation }: any) {
   // сообщать ли друзьям о своих прогулках (announceOn). Оба по умолчанию вкл.
   const [friendWalkOn, setFriendWalkOn] = useState(true);
   const [announceOn, setAnnounceOn] = useState(true);
+  // «Совладелец вышел гулять» — строка видна, только если есть общая собака.
+  const [coWalkOn, setCoWalkOn] = useState(true);
+  const [hasSharedDog, setHasSharedDog] = useState(false);
 
   // Load all persisted values when screen focuses
   useFocusEffect(
@@ -138,6 +142,8 @@ export function SettingsScreen({ navigation }: any) {
       loadNotifEnabled().then(setNotifTypes);
       loadBirthdayEnabled().then(setBirthdayOn);
       loadFriendWalkEnabled().then(setFriendWalkOn);
+      loadCoWalkEnabled().then(setCoWalkOn);
+      if (!isGuest) getMyDogsStats().then((st) => setHasSharedDog(st.some((d) => d.members > 1)));
       loadAnnounceEnabled().then(setAnnounceOn);
     }, []),
   );
@@ -166,6 +172,13 @@ export function SettingsScreen({ navigation }: any) {
   async function handleFriendWalkToggle(value: boolean) {
     setFriendWalkOn(value);
     await AsyncStorage.setItem(FRIEND_WALK_NOTIF_KEY, value ? 'true' : 'false');
+    void syncPushToken(lang, true);
+  }
+
+  // Тот же принцип, что у «друг начал прогулку»: выключатель на сервере.
+  async function handleCoWalkToggle(value: boolean) {
+    setCoWalkOn(value);
+    await AsyncStorage.setItem(CO_WALK_NOTIF_KEY, value ? 'true' : 'false');
     void syncPushToken(lang, true);
   }
 
@@ -328,6 +341,20 @@ export function SettingsScreen({ navigation }: any) {
                   onValueChange={handleFriendWalkToggle}
                   trackColor={{ false: colors.border, true: colors.primaryMid }}
                   thumbColor={friendWalkOn ? colors.primary : colors.textSoft}
+                />
+              </Row>
+            )}
+            {!isGuest && hasSharedDog && (
+              <Row>
+                <View style={styles.rowLeft}>
+                  <Text style={styles.rowIcon}>🐾</Text>
+                  <Text style={styles.rowLabel}>{t('settings.notifications.type.co_walk')}</Text>
+                </View>
+                <Switch
+                  value={coWalkOn}
+                  onValueChange={handleCoWalkToggle}
+                  trackColor={{ false: colors.border, true: colors.primaryMid }}
+                  thumbColor={coWalkOn ? colors.primary : colors.textSoft}
                 />
               </Row>
             )}

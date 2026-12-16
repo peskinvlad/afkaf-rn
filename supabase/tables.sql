@@ -349,6 +349,7 @@ CREATE TABLE public.push_tokens (
   platform    text        NOT NULL,
   lang        text        NOT NULL DEFAULT 'he',
   friend_walk boolean     NOT NULL DEFAULT true, -- выключатель «друг вышел гулять»
+  co_walk     boolean     NOT NULL DEFAULT true, -- выключатель «совладелец вышел с нашей собакой» (16.12.2026)
   updated_at  timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT push_tokens_pkey PRIMARY KEY (token),
   CONSTRAINT push_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -376,3 +377,33 @@ CREATE TABLE public.push_log (
 -- DEFAULT true: старые сборки колонку не шлют и ведут себя как раньше.
 -- ============================================================
 -- ALTER TABLE public.active_walks ADD COLUMN announce boolean NOT NULL DEFAULT true;
+
+-- dog_members (16.12.2026) — кто имеет доступ к собаке. dogs.owner_id = создатель.
+CREATE TABLE public.dog_members (
+  dog_id   uuid NOT NULL,
+  user_id  uuid NOT NULL,
+  via      text NOT NULL DEFAULT 'creator',
+  added_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT dog_members_pkey PRIMARY KEY (dog_id, user_id),
+  CONSTRAINT dog_members_dog_id_fkey FOREIGN KEY (dog_id) REFERENCES public.dogs(id) ON DELETE CASCADE,
+  CONSTRAINT dog_members_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE,
+  CONSTRAINT dog_members_via_check CHECK (via = ANY (ARRAY['creator'::text, 'invite'::text]))
+);
+CREATE INDEX dog_members_user_idx ON public.dog_members (user_id);
+
+-- dog_invites (16.12.2026) — одноразовые приглашения в совладельцы собаки.
+-- RLS включён, политик и грантов нет: только функции create/get/accept_dog_invite.
+CREATE TABLE public.dog_invites (
+  code       text        NOT NULL,
+  dog_id     uuid        NOT NULL,
+  created_by uuid        NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  used_by    uuid        NULL,
+  used_at    timestamptz NULL,
+  CONSTRAINT dog_invites_pkey PRIMARY KEY (code),
+  CONSTRAINT dog_invites_dog_id_fkey FOREIGN KEY (dog_id) REFERENCES public.dogs(id) ON DELETE CASCADE,
+  CONSTRAINT dog_invites_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(id) ON DELETE CASCADE,
+  CONSTRAINT dog_invites_used_by_fkey FOREIGN KEY (used_by) REFERENCES public.profiles(id) ON DELETE SET NULL
+);
+CREATE INDEX dog_invites_dog_idx ON public.dog_invites (dog_id);
