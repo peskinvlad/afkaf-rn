@@ -376,3 +376,16 @@ CREATE TABLE public.push_log (
 -- DEFAULT true: старые сборки колонку не шлют и ведут себя как раньше.
 -- ============================================================
 -- ALTER TABLE public.active_walks ADD COLUMN announce boolean NOT NULL DEFAULT true;
+
+-- dog_members (16.12.2026) — кто имеет доступ к собаке. dogs.owner_id = создатель.
+CREATE TABLE public.dog_members (
+  dog_id   uuid NOT NULL,
+  user_id  uuid NOT NULL,
+  via      text NOT NULL DEFAULT 'creator',
+  added_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT dog_members_pkey PRIMARY KEY (dog_id, user_id),
+  CONSTRAINT dog_members_dog_id_fkey FOREIGN KEY (dog_id) REFERENCES public.dogs(id) ON DELETE CASCADE,
+  CONSTRAINT dog_members_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE,
+  CONSTRAINT dog_members_via_check CHECK (via = ANY (ARRAY['creator'::text, 'invite'::text]))
+);
+CREATE INDEX dog_members_user_idx ON public.dog_members (user_id);

@@ -18,6 +18,7 @@ import { useBadges } from '../hooks/useBadges';
 import { useFriends } from '../hooks/useFriends';
 import { BADGES } from '../constants/badges';
 import { supabase } from '../lib/supabase';
+import { fetchMyDogs } from '../lib/myDogs';
 import { resolveBreedLabel } from '../lib/breeds';
 import { formatDogAgeDisplay } from '../lib/dogAge';
 import { clearLocalUserData } from '../lib/localReset';
@@ -141,11 +142,11 @@ export function ProfileScreen({ navigation }: Props) {
     }
 
     // Dogs
-    const { data: dogsData } = await supabase
-      .from('dogs')
-      .select('id, name, breed, age, birth_date, birth_date_approx, weight, gender, icon, photo_url, neutered, sociability, traits')
-      .eq('owner_id', userId);
-    setDogs((dogsData ?? []) as Dog[]);
+    const { data: dogsData } = await fetchMyDogs<Dog>(
+      userId,
+      'id, name, breed, age, birth_date, birth_date_approx, weight, gender, icon, photo_url, neutered, sociability, traits',
+    );
+    setDogs(dogsData ?? []);
 
     // Recent walks (last 10)
     const { data: walksData } = await supabase

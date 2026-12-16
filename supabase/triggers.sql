@@ -67,3 +67,14 @@ CREATE TRIGGER active_walks_notify_friends_announce
   AFTER UPDATE OF announce ON public.active_walks
   FOR EACH ROW WHEN (NEW.announce AND NOT OLD.announce)
   EXECUTE FUNCTION public.active_walks_notify_friends();
+
+-- dogs (16.12.2026, совладельцы собаки)
+DROP TRIGGER IF EXISTS dogs_add_creator_member ON public.dogs;
+CREATE TRIGGER dogs_add_creator_member
+  AFTER INSERT ON public.dogs
+  FOR EACH ROW EXECUTE FUNCTION public.dogs_add_creator_member();
+
+DROP TRIGGER IF EXISTS dogs_guard_update ON public.dogs;
+CREATE TRIGGER dogs_guard_update
+  BEFORE UPDATE ON public.dogs
+  FOR EACH ROW EXECUTE FUNCTION public.dogs_guard_update();

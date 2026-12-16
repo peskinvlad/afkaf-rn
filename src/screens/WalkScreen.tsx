@@ -55,6 +55,7 @@ import { MAP_CAMERA_ZOOM_RANGE } from '../lib/mapConfig';
 import { useFriends } from '../hooks/useFriends';
 import { sendFriendRequest, waveNearby } from '../lib/friendships';
 import { supabase } from '../lib/supabase';
+import { fetchMyFirstDog } from '../lib/myDogs';
 import { Visibility } from './SettingsScreen';
 import { toWalkPath } from '../lib/walkHistory';
 import { saveLiveWalk, clearLiveWalk, LIVE_WALK_SAVE_EVERY_MS } from '../lib/walkLiveSnapshot';
@@ -569,12 +570,7 @@ export function WalkScreen({ navigation }: Props) {
     const visibility: Visibility = (stored as Visibility) || 'friends';
     if (visibility === 'nobody') return false;
 
-    const { data: dog } = await supabase
-      .from('dogs')
-      .select('id')
-      .eq('owner_id', userId)
-      .limit(1)
-      .maybeSingle();
+    const dog = await fetchMyFirstDog<{ id: string }>(userId, 'id');
 
     activeWalkUserId.current = userId;
     activeWalkVisibility.current = visibility;
@@ -990,13 +986,8 @@ export function WalkScreen({ navigation }: Props) {
       currentUserIdRef.current = uid;
       notifHomeZoneRef.current = zone;
       if (uid) {
-        const { data: dog } = await supabase
-          .from('dogs')
-          .select('name')
-          .eq('owner_id', uid)
-          .limit(1)
-          .maybeSingle();
-        if (!disposed) dogNameRef.current = (dog?.name as string | undefined)?.trim() || null;
+        const dog = await fetchMyFirstDog<{ name: string | null }>(uid, 'name');
+        if (!disposed) dogNameRef.current = dog?.name?.trim() || null;
       }
     })();
     return () => {

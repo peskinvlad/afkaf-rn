@@ -43,7 +43,7 @@ begin
   from profiles p where p.id = p_actor;
 
   select nullif(btrim(d.name), '') into v_dog_name
-  from dogs d where d.owner_id = p_actor
+  from dogs d where exists (select 1 from dog_members m where m.dog_id = d.id and m.user_id = p_actor)
   order by (d.id = v_dog) desc nulls last, d.created_at
   limit 1;
 

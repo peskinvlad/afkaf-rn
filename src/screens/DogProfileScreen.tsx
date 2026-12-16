@@ -272,9 +272,10 @@ export function DogProfileScreen({ navigation, route }: Props) {
       }
 
       // ── Dog record payload ──
+      // owner_id / owner_name — только при создании: это «кто завёл собаку».
+      // При правке их не шлём: собаку может править и совладелец, а создатель
+      // от этого меняться не должен (сервер это тоже держит — dogs_guard_update).
       const payload = {
-        owner_id:   userId,
-        owner_name: ownerFirstName,
         name:       trimmedName,
         breed:      breed.trim() || null,
         birth_date:        birthDate,
@@ -303,7 +304,7 @@ export function DogProfileScreen({ navigation, route }: Props) {
         // Create mode — insert a new dog
         const { error } = await supabase
           .from('dogs')
-          .insert(payload);
+          .insert({ ...payload, owner_id: userId, owner_name: ownerFirstName });
         if (error) throw error;
         logEvent('dog_added');
       }
