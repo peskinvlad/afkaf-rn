@@ -57,7 +57,8 @@ import { useTermsConsent } from '../hooks/useTermsConsent';
 import type { Visibility } from './SettingsScreen';
 import { logEvent } from '../lib/analytics';
 import { getMapbox, MAPBOX_LOGO_ROW } from '../lib/mapbox';
-import { useMapEngine } from '../lib/mapEngine';
+import { useMapEngine, OLD_MAP_ALLOWED } from '../lib/mapEngine';
+import { MapUnavailable } from '../components/MapUnavailable';
 import { MapboxMainMap, MainMapHandle, AnimatedCoord } from '../components/mapbox/MapboxMainMap';
 import { loadHomeZone, HomeZone } from '../lib/privacyZone';
 import { onScreenshot } from '../lib/screenCapture';
@@ -701,6 +702,8 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
             refreshFriendAnchor();
           }}
         />
+      ) : !OLD_MAP_ALLOWED ? (
+      <MapUnavailable />
       ) : (
       <MapView
         ref={mapRef}

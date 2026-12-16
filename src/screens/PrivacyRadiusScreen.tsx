@@ -19,7 +19,8 @@ import { usePreventScreenCapture } from '../lib/screenCapture';
 import { useIsFocused } from '@react-navigation/native';
 import { colors, radii, shadows, spacing, typography } from '../theme/tokens';
 import { getMapbox } from '../lib/mapbox';
-import { useMapEngine } from '../lib/mapEngine';
+import { useMapEngine, OLD_MAP_ALLOWED } from '../lib/mapEngine';
+import { MapUnavailable } from '../components/MapUnavailable';
 import { metersToPoints } from '../lib/mapboxGeo';
 import { MapboxZoneMap, ZoneCamera, ZONE_START_ZOOM } from '../components/mapbox/MapboxZoneMap';
 
@@ -178,6 +179,8 @@ export function PrivacyRadiusScreen({ navigation }: any) {
             initialCenter={center}
             onCamera={handleMapboxCamera}
           />
+        ) : !OLD_MAP_ALLOWED ? (
+        <MapUnavailable />
         ) : (
         <MapView
           ref={mapRef}

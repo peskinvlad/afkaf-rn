@@ -85,6 +85,7 @@ import { isMapboxAvailable, MAPBOX_TOKEN } from '../lib/mapbox';
 import {
   DEFAULT_MAP_ENGINE,
   canUseMapbox,
+  OLD_MAP_ALLOWED,
   getMapEngineOverride,
   setMapEngineOverride,
   useMapEngine,
@@ -978,10 +979,10 @@ export function DevPanel({ visible, onClose }: Props) {
               value={mapOverride == null ? `как в сборке (${DEFAULT_MAP_ENGINE})` : mapOverride === 'mapbox' ? 'Mapbox' : 'старая'}
             />
             <TouchableOpacity
-              style={[styles.btnPrimary, !canUseMapbox && { opacity: 0.4 }]}
+              style={[styles.btnPrimary, (!canUseMapbox || !OLD_MAP_ALLOWED) && { opacity: 0.4 }]}
               onPress={cycleMapEngine}
               activeOpacity={0.8}
-              disabled={!canUseMapbox}
+              disabled={!canUseMapbox || !OLD_MAP_ALLOWED}
             >
               <Text style={styles.btnPrimaryTxt}>Переключить карту</Text>
             </TouchableOpacity>

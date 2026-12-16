@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import MapView, { PROVIDER_DEFAULT, Polyline, MarkerAnimated, MapPressEvent } from 'react-native-maps';
 import { getMapbox, MAPBOX_LOGO_ROW } from '../lib/mapbox';
-import { useMapEngine } from '../lib/mapEngine';
+import { useMapEngine, OLD_MAP_ALLOWED } from '../lib/mapEngine';
+import { MapUnavailable } from '../components/MapUnavailable';
 import { MapboxMainMap, MainMapHandle, AnimatedCoord } from '../components/mapbox/MapboxMainMap';
 import * as Location from 'expo-location';
 import { Pedometer } from 'expo-sensors';
@@ -1814,6 +1815,8 @@ export function WalkScreen({ navigation }: Props) {
               refreshFriendAnchor();
             }}
           />
+        ) : !OLD_MAP_ALLOWED ? (
+        <MapUnavailable />
         ) : (
         <MapView
           ref={mapRef}

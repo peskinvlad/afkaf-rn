@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { isMapboxAvailable, MAPBOX_TOKEN } from './mapbox';
 
 // Какая карта рисует экраны: старая (react-native-maps / Apple Maps) или Mapbox.
@@ -21,6 +22,12 @@ export const DEFAULT_MAP_ENGINE: MapEngine = 'mapbox';
 const STORAGE_KEY = 'dev_map_engine';
 
 export const canUseMapbox: boolean = isMapboxAvailable && MAPBOX_TOKEN.length > 0;
+
+// Android: старой карты (react-native-maps = Google Maps) больше нет — от Google
+// Maps отказались 16.12.2026, без ключа MapView роняет приложение. Поэтому на
+// Android движок всегда Mapbox (выбор из DevPanel и DEFAULT_MAP_ENGINE не
+// действуют), а там, где Mapbox недоступен, экраны рисуют <MapUnavailable />.
+export const OLD_MAP_ALLOWED: boolean = Platform.OS !== 'android';
 
 let override: MapEngine | null = null;
 let hydrated = false;
@@ -53,6 +60,7 @@ export function preloadMapEngine(): void {
 
 export function getMapEngine(): MapEngine {
   if (!canUseMapbox) return 'apple';
+  if (!OLD_MAP_ALLOWED) return 'mapbox';
   return override ?? DEFAULT_MAP_ENGINE;
 }
 

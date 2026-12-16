@@ -21,7 +21,8 @@ import { useTermsConsent } from '../hooks/useTermsConsent';
 import { containsProfanity } from '../lib/profanity';
 import { MARKER_TEXT_MAX, containsContactInfo } from '../lib/markerText';
 import { getMapbox } from '../lib/mapbox';
-import { useMapEngine } from '../lib/mapEngine';
+import { useMapEngine, OLD_MAP_ALLOWED } from '../lib/mapEngine';
+import { MapUnavailable } from '../components/MapUnavailable';
 import { MapboxAdjustMap } from '../components/mapbox/MapboxAdjustMap';
 import { supabase } from '../lib/supabase';
 import { ensureLocationPermission } from '../lib/locationPermission';
@@ -389,6 +390,8 @@ export function AddMarkerScreen({ navigation }: Props) {
                 adjustable={hasAccurateFix}
                 onPoint={setMarkerCoords}
               />
+            ) : !OLD_MAP_ALLOWED ? (
+            <MapUnavailable />
             ) : (
             <MapView
               ref={mapRef}

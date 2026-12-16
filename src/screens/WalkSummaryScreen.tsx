@@ -19,7 +19,8 @@ import { pickWalkVerdict, VERDICT_TITLE_KEY } from '../lib/walkVerdict';
 import { MAP_CAMERA_ZOOM_RANGE } from '../lib/mapConfig';
 import { AutoFinishReason, formatClock } from '../lib/autoFinish';
 import { getMapbox } from '../lib/mapbox';
-import { useMapEngine } from '../lib/mapEngine';
+import { useMapEngine, OLD_MAP_ALLOWED } from '../lib/mapEngine';
+import { MapUnavailable } from '../components/MapUnavailable';
 import { MapboxTrackMap } from '../components/mapbox/MapboxTrackMap';
 
 interface RouteCoord { latitude: number; longitude: number; }
@@ -132,6 +133,8 @@ export function WalkSummaryScreen({ navigation, route }: Props) {
             fallbackCenter={center}
             topInset={insets.top + 100}
           />
+        ) : !OLD_MAP_ALLOWED ? (
+        <MapUnavailable />
         ) : (
         <MapView
           ref={mapRef}

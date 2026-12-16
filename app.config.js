@@ -103,8 +103,8 @@ module.exports = ({ config }) => {
   } else {
     console.warn(
       '[app.config] GOOGLE_MAPS_ANDROID_API_KEY не задан — конфиг собран без ' +
-        'ключа Google Maps. На Android карта упадёт при открытии. Задайте ' +
-        'переменную в EAS (окружения development/preview/production) для рабочей карты.'
+        'ключа Google Maps. Это нормально с 16.12.2026: на Android старая карта ' +
+        'больше не рисуется (OLD_MAP_ALLOWED в src/lib/mapEngine.ts), карта — Mapbox.'
     );
   }
 
@@ -120,8 +120,7 @@ module.exports = ({ config }) => {
   if (!googleMapsApiKey) {
     console.warn(
       '[app.config] GOOGLE_MAPS_ANDROID_API_KEY не задан — dev-конфиг собран без ' +
-        'ключа Google Maps. Android-сборка с таким конфигом упадёт на главной ' +
-        'карте. Для iOS и для `expo start` это не важно.'
+        'ключа Google Maps. С 16.12.2026 это нормально: на Android карта — Mapbox.'
     );
   }
 
