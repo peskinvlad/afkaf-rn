@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
+import { loadWalkDogs } from './dogSharing';
 import { checkAndAwardBadges } from './badges';
 import { saveWalkHistory, getPreviousBestDistanceKm, WalkPathPoint } from './walkHistory';
 import { HeatStatus } from './heat';
@@ -84,12 +85,7 @@ export async function finalizeWalk(input: FinalizeWalkInput): Promise<FinalizeWa
 
   let dogId = input.dogId;
   if (dogId === undefined) {
-    const { data: dog } = await supabase
-      .from('dogs')
-      .select('id')
-      .eq('owner_id', userId)
-      .limit(1)
-      .maybeSingle();
+    const { current: dog } = await loadWalkDogs(userId);
     dogId = dog?.id ?? null;
   }
 

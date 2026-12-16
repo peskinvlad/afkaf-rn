@@ -113,7 +113,7 @@ BEGIN
   LEFT JOIN LATERAL (
     SELECT dg.name, dg.icon
     FROM dogs dg
-    WHERE dg.owner_id = cl.user_id
+    WHERE EXISTS (SELECT 1 FROM dog_members m WHERE m.dog_id = dg.id AND m.user_id = cl.user_id)
     ORDER BY dg.created_at ASC
     LIMIT 1
   ) d ON true;

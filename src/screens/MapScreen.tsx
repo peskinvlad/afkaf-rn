@@ -18,6 +18,7 @@ import { useApp } from '../hooks/useApp';
 import { useTypography, FontRole } from '../theme/fonts';
 import { colors, radii, shadows, heatVis } from '../theme/tokens';
 import { WalkSlider } from '../components/WalkSlider';
+import { WalkDogChip } from '../components/WalkDogChip';
 import { MarkerFilterSheet, RadiusFilter } from '../components/MarkerFilterSheet';
 import { MarkerCallout } from '../components/MarkerCallout';
 import { FriendCallout } from '../components/FriendCallout';
@@ -223,17 +224,22 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
       return () => { cancelled = true; };
     }, [])
   );
-  useEffect(() => {
-    if (!Mapbox || !homeZone) return;
-    return onScreenshot(() => {
-      const handle = mapboxHandleRef.current;
-      // Не смогли узнать, в кадре ли зона, — считаем, что в кадре (осторожная сторона).
-      const check = handle ? handle.isOnScreen(homeZone).catch(() => true) : Promise.resolve(true);
-      check.then((onScreen) => {
-        if (onScreen) Alert.alert(t('map.homeZone.screenshotTitle'), t('map.homeZone.screenshotBody'));
+  // Слушаем скриншоты ТОЛЬКО пока карта — открытый экран. Карта остаётся
+  // смонтированной под Профилем, Настройками, прогулкой и т.д.; с обычным
+  // useEffect предупреждение всплывало на любом экране, где зоны и не видно.
+  useFocusEffect(
+    useCallback(() => {
+      if (!Mapbox || !homeZone) return;
+      return onScreenshot(() => {
+        const handle = mapboxHandleRef.current;
+        // Не смогли узнать, в кадре ли зона, — считаем, что в кадре (осторожная сторона).
+        const check = handle ? handle.isOnScreen(homeZone).catch(() => true) : Promise.resolve(true);
+        check.then((onScreen) => {
+          if (onScreen) Alert.alert(t('map.homeZone.screenshotTitle'), t('map.homeZone.screenshotBody'));
+        });
       });
-    });
-  }, [Mapbox, homeZone, t]);
+    }, [Mapbox, homeZone, t])
+  );
 
   // Первый GPS-фикс за открытие экрана → один раз плавно центрируемся на
   // пользователе. didAutoCenter гасит повтор; userMovedMap отменяет авто-центр,
@@ -899,6 +905,9 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
             <Text style={styles.walkersTxt}>{nearbyTotal}  {t('map.walkingNearby')}</Text>
           </View>
         </TouchableOpacity>
+
+        {/* С какой собакой иду — только у кого их больше одной */}
+        {!isGuest && <WalkDogChip />}
 
         <WalkSlider
           asphaltTemp={heatData.surface_est_c}
