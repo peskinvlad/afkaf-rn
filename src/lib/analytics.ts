@@ -34,7 +34,9 @@ export type EventName =
   | 'marker_created'
   | 'friend_request_sent'
   | 'friend_wave_sent'
-  | 'friend_request_accepted';
+  | 'friend_request_accepted'
+  | 'dog_invite_created'
+  | 'dog_invite_accepted';
 
 type PropValue = string | number | boolean | null;
 export type EventProps = Record<string, PropValue>;

@@ -31,6 +31,8 @@ import { BirthDatePickerModal } from '../components/BirthDatePickerModal';
 import { approxDateFromAge, deriveLegacyAge, formatBirthField } from '../lib/birthDate';
 import { DOG_TRAITS, MAX_DOG_TRAITS, sanitizeDogTraits, toggleDogTrait, type DogTrait } from '../lib/dogTraits';
 import { logEvent } from '../lib/analytics';
+import { DogOwnersSection } from '../components/DogOwnersSection';
+import { ShareDogSheet } from '../components/ShareDogSheet';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 const DOG_ICONS = ['🐕', '🐩', '🐶', '🦮', '🐕‍🦺', '🐾', '🦴', '🐺'];
@@ -89,6 +91,9 @@ export function DogProfileScreen({ navigation, route }: Props) {
   const [loadingDog, setLoadingDog] = useState(!!dogId);
   const [breedPickerOpen, setBreedPickerOpen] = useState(false);
   const [birthPickerOpen, setBirthPickerOpen] = useState(false);
+  // Совладельцы (только при правке существующей собаки)
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [ownersRefresh, setOwnersRefresh] = useState(0);
 
   // ── Edit mode: load existing dog and prefill the form ──────────────────────
   useEffect(() => {
@@ -540,6 +545,17 @@ export function DogProfileScreen({ navigation, route }: Props) {
             );
           })}
         </View>
+
+        {/* ── Кто гуляет с собакой (совладельцы) — только у уже созданной ── */}
+        {dogId && (
+          <DogOwnersSection
+            dogId={dogId}
+            dogName={dogName.trim() || null}
+            onInvite={() => setInviteOpen(true)}
+            onLeft={() => navigation.goBack()}
+            refreshKey={ownersRefresh}
+          />
+        )}
       </ScrollView>
 
       {/* ── Save button — pinned to bottom ── */}
@@ -557,6 +573,13 @@ export function DogProfileScreen({ navigation, route }: Props) {
           )}
         </TouchableOpacity>
       </View>
+
+      <ShareDogSheet
+        visible={inviteOpen}
+        dogId={dogId}
+        dogName={dogName.trim() || null}
+        onClose={() => { setInviteOpen(false); setOwnersRefresh((n) => n + 1); }}
+      />
 
       <BreedPickerModal
         visible={breedPickerOpen}

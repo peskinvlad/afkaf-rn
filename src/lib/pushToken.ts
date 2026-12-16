@@ -61,6 +61,13 @@ export async function loadFriendWalkEnabled(): Promise<boolean> {
   return (await AsyncStorage.getItem(FRIEND_WALK_NOTIF_KEY)) !== 'false';
 }
 
+// Пуш «совладелец вышел гулять с нашей собакой» — отдельный выключатель
+// (push_tokens.co_walk, по умолчанию вкл.; сервер: set_push_co_walk).
+export const CO_WALK_NOTIF_KEY = 'notif_type_co_walk';
+export async function loadCoWalkEnabled(): Promise<boolean> {
+  return (await AsyncStorage.getItem(CO_WALK_NOTIF_KEY)) !== 'false';
+}
+
 let inFlight: Promise<void> | null = null;
 
 // Вызывать после входа, при старте с живой сессией и при смене языка.
@@ -91,11 +98,12 @@ async function doSync(lang: string, force: boolean): Promise<void> {
 
     const pushLang: PushLang = lang === 'en' || lang === 'ru' ? lang : 'he';
     const friendWalk = await loadFriendWalkEnabled();
+    const coWalk = await loadCoWalkEnabled();
 
     const token = (await N.getExpoPushTokenAsync({ projectId: pid })).data;
     if (!token) return setDebug('токен пустой');
 
-    const sig = `${userId}|${token}|${pushLang}|${friendWalk}`;
+    const sig = `${userId}|${token}|${pushLang}|${friendWalk}|${coWalk}`;
     if (!force) {
       const prev = await AsyncStorage.getItem(SIG_KEY);
       if (prev) {
@@ -111,6 +119,11 @@ async function doSync(lang: string, force: boolean): Promise<void> {
       p_friend_walk: friendWalk,
     });
     if (error) return setDebug(`токен есть, сервер отказал: ${error.message.slice(0, 80)}`);
+
+    // Выключатель пуша совладельцам хранится отдельной колонкой: регистрация
+    // токена её не трогает. Ошибку не считаем провалом — токен уже записан.
+    const co = await supabase.rpc('set_push_co_walk', { p_token: token, p_on: coWalk });
+    if (co.error) console.warn('[pushToken] set_push_co_walk:', co.error.message);
 
     await AsyncStorage.multiSet([
       [TOKEN_KEY, token],

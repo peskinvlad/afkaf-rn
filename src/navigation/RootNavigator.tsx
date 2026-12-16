@@ -22,6 +22,7 @@ import { WalksScreen } from '../screens/WalksScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { MapboxTestScreen } from '../screens/MapboxTestScreen';
 import { AddFriendSheet } from '../components/AddFriendSheet';
+import { JoinDogSheet } from '../components/JoinDogSheet';
 import { WalkRecoveryModal } from '../components/WalkRecoveryModal';
 import { ReportSheetProvider } from '../components/ReportSheet';
 import { Report106Provider } from '../components/Report106Sheet';
@@ -47,7 +48,7 @@ export function RootNavigator() {
   // Decide the initial screen once, before the navigator mounts: a logged-in
   // user should land straight on Main, skipping Lang/Onboarding entirely.
   const [initialRoute, setInitialRoute] = useState<'Lang' | 'Main' | null>(null);
-  const { pendingFriendId, clearPendingFriend } = useDeepLink();
+  const { pendingFriendId, clearPendingFriend, pendingDogInvite, clearPendingDogInvite } = useDeepLink();
 
   useEffect(() => {
     // Вошедший — сразу на Main. Гость, уже прошедший онбординг, — тоже на Main
@@ -106,6 +107,12 @@ export function RootNavigator() {
         visible={pendingFriendId !== null}
         friendId={pendingFriendId}
         onClose={clearPendingFriend}
+      />
+      {/* Приглашение в совладельцы собаки (afkaf://join-dog/CODE) */}
+      <JoinDogSheet
+        visible={pendingDogInvite !== null}
+        code={pendingDogInvite}
+        onClose={clearPendingDogInvite}
       />
       <WalkRecoveryModal />
       </Report106Provider>

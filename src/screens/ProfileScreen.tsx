@@ -19,6 +19,7 @@ import { useFriends } from '../hooks/useFriends';
 import { BADGES } from '../constants/badges';
 import { supabase } from '../lib/supabase';
 import { fetchMyDogs } from '../lib/myDogs';
+import { getDogWalksFeed, getMyDogsStats, type DogStats } from '../lib/dogSharing';
 import { resolveBreedLabel } from '../lib/breeds';
 import { formatDogAgeDisplay } from '../lib/dogAge';
 import { clearLocalUserData } from '../lib/localReset';
@@ -61,6 +62,10 @@ interface Walk {
   duration_min: number | null; // legacy fallback for those rows
   distance_km: number | null;
   steps: number | null;
+  // Только в общем списке (собака с совладельцами): кто гулял и с кем.
+  is_me?: boolean;
+  walker_name?: string | null;
+  dog_name?: string | null;
 }
 
 interface Stats {
@@ -108,6 +113,11 @@ export function ProfileScreen({ navigation }: Props) {
   const [profile, setProfile]         = useState<Profile | null>(null);
   const [dogs, setDogs]               = useState<Dog[]>([]);
   const [recentWalks, setRecentWalks] = useState<Walk[]>([]);
+  // Собаки с совладельцами: общий список прогулок (мои + совладельцев, без
+  // маршрута) и итоги по собаке. Пусто/ null — обычный личный список.
+  const [dogStats, setDogStats] = useState<DogStats[]>([]);
+  const [sharedWalks, setSharedWalks] = useState<Walk[] | null>(null);
+  const [walksFilter, setWalksFilter] = useState<'all' | 'mine'>('all');
   const [stats, setStats]             = useState<Stats>({ walks: 0, km: 0, markers: 0 });
 
   // ── Load all data ───────────────────────────────────────────────────────────
@@ -156,6 +166,16 @@ export function ProfileScreen({ navigation }: Props) {
       .order('started_at', { ascending: false })
       .limit(10);
     setRecentWalks((walksData ?? []) as Walk[]);
+
+    // Общий список — только если хоть у одной моей собаки есть совладелец.
+    const dStats = await getMyDogsStats();
+    setDogStats(dStats);
+    if (dStats.some((d) => d.members > 1)) {
+      const feed = await getDogWalksFeed(30);
+      setSharedWalks(feed);
+    } else {
+      setSharedWalks(null);
+    }
 
     // Stats: walk count + km sum
     const { count: walkCount } = await supabase
@@ -379,6 +399,7 @@ export function ProfileScreen({ navigation }: Props) {
               <DogCard
                 key={dog.id}
                 dog={dog}
+                shared={dogStats.find((d) => d.dog_id === dog.id && d.members > 1) ?? null}
                 onEdit={() => navigation.navigate('DogProfile', { dogId: dog.id })}
                 t={t}
                 lang={lang}
@@ -412,7 +433,33 @@ export function ProfileScreen({ navigation }: Props) {
             </View>
 
             {/* ── Recent walks ── */}
-            {recentWalks.length > 0 && (
+            {sharedWalks !== null && sharedWalks.length > 0 ? (
+              <>
+                <SectionHeader title={t('profile.recentWalks')} />
+                <View style={styles.walksFilter} accessibilityRole="tablist">
+                  {(['all', 'mine'] as const).map((f) => (
+                    <TouchableOpacity
+                      key={f}
+                      style={[styles.walksFilterBtn, walksFilter === f && styles.walksFilterBtnOn]}
+                      onPress={() => setWalksFilter(f)}
+                      activeOpacity={0.8}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: walksFilter === f }}
+                    >
+                      <Text style={[styles.walksFilterTxt, walksFilter === f && styles.walksFilterTxtOn]}>
+                        {t(f === 'all' ? 'profile.walks.all' : 'profile.walks.mine')}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                {sharedWalks
+                  .filter((w) => walksFilter === 'all' || w.is_me)
+                  .slice(0, 10)
+                  .map((w) => (
+                    <WalkRow key={w.id} walk={w} t={t} lang={lang} showDog={dogs.length > 1} />
+                  ))}
+              </>
+            ) : recentWalks.length > 0 && (
               <>
                 <SectionHeader title={t('profile.recentWalks')} />
                 {recentWalks.map((w) => (
@@ -484,7 +531,7 @@ function StatCol({ value, label, onPress }: { value: string; label: string; onPr
   return <View style={styles.statCol}>{body}</View>;
 }
 
-function DogCard({ dog, onEdit, t, lang }: { dog: Dog; onEdit: () => void; t: (k: string, vars?: Record<string, string | number>) => string; lang: Lang }) {
+function DogCard({ dog, shared, onEdit, t, lang }: { dog: Dog; shared?: DogStats | null; onEdit: () => void; t: (k: string, vars?: Record<string, string | number>) => string; lang: Lang }) {
   const ty = useTypography();
   const styles = useMemo(() => makeStyles(ty), [ty]);
   const hasPhoto = !!dog.photo_url;
@@ -507,6 +554,12 @@ function DogCard({ dog, onEdit, t, lang }: { dog: Dog; onEdit: () => void; t: (k
         <View style={styles.dogInfo}>
           <Text style={styles.dogName}>{dog.name ?? t('profile.dog.unnamed')}</Text>
           {!!details && <Text style={styles.dogDetails}>{details}</Text>}
+          {/* Общая собака: итоги по всем, кто с ней гуляет */}
+          {!!shared && (
+            <Text style={styles.dogShared}>
+              {t('profile.dog.shared', { walks: shared.walks, km: shared.km.toFixed(1) })}
+            </Text>
+          )}
         </View>
         <TouchableOpacity style={styles.dogEditBtn} onPress={onEdit} activeOpacity={0.8} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }} accessibilityRole="button" accessibilityLabel={t('a11y.editDog')}>
           <Pencil size={16} color={colors.textMuted} />
@@ -545,7 +598,7 @@ function DogTrait({ label, value }: { label: string; value: string }) {
   );
 }
 
-function WalkRow({ walk, t, lang }: { walk: Walk; t: (k: string, vars?: Record<string, string | number>) => string; lang: Lang }) {
+function WalkRow({ walk, t, lang, showDog }: { walk: Walk; t: (k: string, vars?: Record<string, string | number>) => string; lang: Lang; showDog?: boolean }) {
   const ty = useTypography();
   const styles = useMemo(() => makeStyles(ty), [ty]);
   // Pre-duration_s rows only carry minutes — good enough for display
@@ -555,6 +608,13 @@ function WalkRow({ walk, t, lang }: { walk: Walk; t: (k: string, vars?: Record<s
       <View style={styles.walkLeft}>
         <Text style={styles.walkDate}>{formatDate(walk.started_at, lang)}</Text>
         <Text style={styles.walkTime}>{formatTime(walk.started_at, lang)}</Text>
+        {/* Чужая прогулка с общей собакой: кто гулял. Маршрута у таких строк нет. */}
+        {walk.is_me === false && !!walk.walker_name && (
+          <Text style={styles.walkWho} numberOfLines={1}>{walk.walker_name}</Text>
+        )}
+        {showDog && !!walk.dog_name && (
+          <Text style={styles.walkDog} numberOfLines={1}>{walk.dog_name}</Text>
+        )}
       </View>
       <View style={styles.walkStats}>
         <WalkStat value={formatDuration(durationSec)} label={t('summary.duration')} />
@@ -578,6 +638,24 @@ function WalkStat({ value, label }: { value: string; label: string }) {
 
 // ── Styles ─────────────────────────────────────────────────────────────────────
 const makeStyles = (ty: ReturnType<typeof useTypography>) => StyleSheet.create({
+  // Общий список прогулок (собака с совладельцами)
+  walksFilter: {
+    flexDirection: 'row',
+    alignSelf: 'flex-start',
+    backgroundColor: colors.card,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 3,
+    marginBottom: 8,
+  },
+  walksFilterBtn: { minHeight: 38, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center' },
+  walksFilterBtnOn: { backgroundColor: colors.primaryDark },
+  walksFilterTxt: { fontSize: 13, fontFamily: ty.font.bodyBold, color: colors.textMuted },
+  walksFilterTxtOn: { color: colors.white },
+  walkWho: { fontSize: 12, fontFamily: ty.font.bodyBold, color: colors.primaryDark, marginTop: 2 },
+  walkDog: { fontSize: 12, fontFamily: ty.font.body, color: colors.textMuted },
+  dogShared: { fontSize: 12, fontFamily: ty.font.bodyBold, color: colors.primaryDark, marginTop: 2 },
   root: { flex: 1, backgroundColor: colors.surface },
   centered: { alignItems: 'center', justifyContent: 'center' },
 
