@@ -7,10 +7,7 @@
     "park-test": {
       "distribution": "internal",
       "environment": "preview",
-      "channel": "park-test",
-      "ios": {
-        "image": "macos-sequoia-15.6-xcode-26.0"
-      }
+      "channel": "park-test"
     },
     "development": {
       "developmentClient": true,
@@ -18,9 +15,6 @@
       "environment": "development",
       "android": {
         "buildType": "apk"
-      },
-      "ios": {
-        "image": "macos-sequoia-15.6-xcode-26.0"
       }
     },
     "development-mapbox": {
@@ -29,9 +23,6 @@
       "environment": "development",
       "env": {
         "APP_VARIANT": "dev"
-      },
-      "ios": {
-        "image": "macos-sequoia-15.6-xcode-26.0"
       },
       "android": {
         "buildType": "apk"
@@ -46,19 +37,13 @@
       },
       "android": {
         "buildType": "apk"
-      },
-      "ios": {
-        "image": "macos-sequoia-15.6-xcode-26.0"
       }
     },
     "production": {
       "distribution": "store",
       "environment": "production",
       "channel": "production",
-      "autoIncrement": true,
-      "ios": {
-        "image": "macos-sequoia-15.6-xcode-26.0"
-      }
+      "autoIncrement": true
     },
     "production-android": {
       "extends": "production",

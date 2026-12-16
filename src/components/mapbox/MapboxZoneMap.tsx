@@ -54,7 +54,7 @@ export function MapboxZoneMap({ Mapbox, lang, initialCenter, onCamera }: Props) 
 
   return (
     <MapView
-      style={StyleSheet.absoluteFillObject}
+      style={StyleSheet.absoluteFill}
       styleURL={MAPBOX_STYLE_URL}
       // Круг — плоский View поверх карты: наклон и поворот сделали бы его неправдой.
       pitchEnabled={false}

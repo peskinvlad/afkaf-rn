@@ -768,6 +768,7 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
             visible={hasUserFix}
           />
         ) : (
+          // @ts-expect-error SDK 58: типы react-native-maps 1.29 не знают children у MarkerAnimated (только типы; запасная карта Apple)
           <MarkerAnimated
             key="me"
             coordinate={userCoord}

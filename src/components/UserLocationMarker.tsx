@@ -155,6 +155,7 @@ export function UserLocationMarkerAndroid({ coordinate, center, headingAnim, acc
           anchor по центру = точка GPS. PNG смотрит строго вверх (север). */}
       <MarkerAnimated
         key="arrow"
+        // @ts-expect-error SDK 58: типы react-native-maps 1.29 не знают coordinate у MarkerAnimated (только типы; запасная карта Google на Android)
         coordinate={coordinate}
         opacity={markerOpacity}
         anchor={{ x: 0.5, y: 0.5 }}
@@ -166,6 +167,7 @@ export function UserLocationMarkerAndroid({ coordinate, center, headingAnim, acc
       {/* Лапа: статична поверх стрелки, тот же центр. */}
       <MarkerAnimated
         key="paw"
+        // @ts-expect-error SDK 58: типы react-native-maps 1.29 не знают coordinate у MarkerAnimated (только типы; запасная карта Google на Android)
         coordinate={coordinate}
         opacity={markerOpacity}
         anchor={{ x: 0.5, y: 0.5 }}

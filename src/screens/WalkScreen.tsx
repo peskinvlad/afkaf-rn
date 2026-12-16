@@ -1896,6 +1896,7 @@ export function WalkScreen({ navigation }: Props) {
               visible={hasUserFix}
             />
           ) : (
+            // @ts-expect-error SDK 58: типы react-native-maps 1.29 не знают children у MarkerAnimated (только типы; запасная карта Apple)
             <MarkerAnimated
               key="me"
               coordinate={userCoord}
@@ -2196,7 +2197,7 @@ const makeStyles = (font: Record<FontRole, string>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface },
   // Full-screen, like MapScreen: the map's frame stays constant so the Apple
   // logo / Legal (anchored to that frame) don't move when the panel resizes.
-  mapContainer: { ...StyleSheet.absoluteFillObject },
+  mapContainer: { ...StyleSheet.absoluteFill },
 
   // Top-right icon buttons (Bell, Filter) — same style as MapScreen
   iconBtn: {
