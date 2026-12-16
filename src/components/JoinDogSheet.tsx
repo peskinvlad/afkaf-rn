@@ -9,7 +9,7 @@ import {
   TouchableWithoutFeedback,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { initialWindowMetrics } from 'react-native-safe-area-context';
 import { Check } from 'lucide-react-native';
 import { useApp } from '../hooks/useApp';
 import { supabase } from '../lib/supabase';
@@ -51,7 +51,10 @@ interface MyDog {
 type Step = 'loading' | 'guest' | 'gone' | 'member' | 'invite' | 'merge' | 'done' | 'error';
 
 export function JoinDogSheet({ visible, code, onClose }: Props) {
-  const insets = useSafeAreaInsets();
+  // Лист висит в RootNavigator ВЫШЕ NavigationContainer, корневого
+  // SafeAreaProvider нет — useSafeAreaInsets() тут падает («No safe area value
+  // available»). Как в Toast/TermsConsentScreen: статический снимок с запуска.
+  const insets = initialWindowMetrics?.insets ?? { top: 0, bottom: 0, left: 0, right: 0 };
   const { t, rtl } = useApp();
   const ty = useTypography();
   const styles = useMemo(() => makeStyles(ty), [ty]);
