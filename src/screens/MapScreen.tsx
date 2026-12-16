@@ -18,6 +18,7 @@ import { useApp } from '../hooks/useApp';
 import { useTypography, FontRole } from '../theme/fonts';
 import { colors, radii, shadows, heatVis } from '../theme/tokens';
 import { WalkSlider } from '../components/WalkSlider';
+import { WalkDogChip } from '../components/WalkDogChip';
 import { MarkerFilterSheet, RadiusFilter } from '../components/MarkerFilterSheet';
 import { MarkerCallout } from '../components/MarkerCallout';
 import { FriendCallout } from '../components/FriendCallout';
@@ -900,6 +901,9 @@ export function MapScreen({ navigation, onMenuPress, drawerOpen }: Props) {
             <Text style={styles.walkersTxt}>{nearbyTotal}  {t('map.walkingNearby')}</Text>
           </View>
         </TouchableOpacity>
+
+        {/* С какой собакой иду — только у кого их больше одной */}
+        {!isGuest && <WalkDogChip />}
 
         <WalkSlider
           asphaltTemp={heatData.surface_est_c}

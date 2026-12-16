@@ -30,7 +30,7 @@ AS $function$
         'birth_date_approx', d.birth_date_approx,
         'age', d.age
       ) order by d.created_at asc)
-      from dogs d where d.owner_id = p.id
+      from dogs d where exists (select 1 from dog_members m where m.dog_id = d.id and m.user_id = p.id)
     ), '[]'::jsonb)
   )
   from profiles p

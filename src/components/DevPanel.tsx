@@ -17,6 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { supabase } from '../lib/supabase';
+import { fetchMyFirstDog } from '../lib/myDogs';
 import { loadHomeZone, isInsideHomeZone, HomeZone } from '../lib/privacyZone';
 import {
   DEV_ASPHALT_OVERRIDE_KEY,
@@ -163,13 +164,8 @@ export function DevPanel({ visible, onClose }: Props) {
       const { data: { session } } = await supabase.auth.getSession();
       setUserId(session?.user?.id ?? null);
       if (session?.user?.id) {
-        const { data: dog } = await supabase
-          .from('dogs')
-          .select('name')
-          .eq('owner_id', session.user.id)
-          .limit(1)
-          .maybeSingle();
-        setDogName((dog?.name as string | undefined)?.trim() || null);
+        const dog = await fetchMyFirstDog<{ name: string | null }>(session.user.id, 'name');
+        setDogName(dog?.name?.trim() || null);
       }
 
       const entries = await AsyncStorage.multiGet([

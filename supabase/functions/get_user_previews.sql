@@ -31,7 +31,7 @@ AS $function$
   from profiles p
   left join lateral (
     select dg.name, dg.icon from dogs dg
-    where dg.owner_id = p.id order by dg.created_at asc limit 1
+    where exists (select 1 from dog_members m where m.dog_id = dg.id and m.user_id = p.id) order by dg.created_at asc limit 1
   ) d on true
   where p.id = any(ids)
     and p.id <> auth.uid()
