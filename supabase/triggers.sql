@@ -78,3 +78,14 @@ DROP TRIGGER IF EXISTS dogs_guard_update ON public.dogs;
 CREATE TRIGGER dogs_guard_update
   BEFORE UPDATE ON public.dogs
   FOR EACH ROW EXECUTE FUNCTION public.dogs_guard_update();
+
+-- Прогулку нельзя записать на чужую собаку (16.12.2026, совладельцы, заход 2)
+DROP TRIGGER IF EXISTS walk_history_guard_dog ON public.walk_history;
+CREATE TRIGGER walk_history_guard_dog
+  BEFORE INSERT ON public.walk_history
+  FOR EACH ROW EXECUTE FUNCTION public.walk_guard_dog();
+
+DROP TRIGGER IF EXISTS active_walks_guard_dog ON public.active_walks;
+CREATE TRIGGER active_walks_guard_dog
+  BEFORE INSERT OR UPDATE OF dog_id ON public.active_walks
+  FOR EACH ROW EXECUTE FUNCTION public.walk_guard_dog();
